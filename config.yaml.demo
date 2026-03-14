@@ -1,0 +1,26 @@
+# Lite Presenter — LLM 配置
+
+# 主模型（兜底，text_model / vision_model 未配置时使用）
+adapter: kimi
+base_url: "https://api.moonshot.cn/v1"
+model: "kimi-k2.5"
+api_key: "sk-xxxx"
+
+# 全局参数
+context_window: 128000
+context_folding: true
+max_context_folds: 5
+
+# 纯文本模型（规划 + 首次生成 + 无截图修复）
+# base_url / api_key 不填则继承主模型
+# deepseek效果较差
+# text_model:
+#   adapter: deepseek
+#   base_url: "https://api.deepseek.com"
+#   model: "deepseek-chat"
+#   api_key: "sk-xxx"
+
+# 视觉模型（有截图的修复，不配置则使用主模型）
+# vision_model:
+#   adapter: kimi
+#   model: "kimi-k2.5"

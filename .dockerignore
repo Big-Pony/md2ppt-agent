@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+*.pyo
+.git
+.env
+workspaces/
+test_*/
+*.pptx
+docs/
+tests/test_docker.sh

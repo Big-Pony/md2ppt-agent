@@ -1,0 +1,206 @@
+"""API 接口测试"""
+import asyncio
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+# ---- TaskState 测试 ----
+
+def test_task_state_initial_values():
+    from api import TaskState
+    t = TaskState(task_id="abc", output_dir="/tmp/abc")
+    assert t.status == "pending"
+    assert t.output_path is None
+    assert t.error is None
+    assert isinstance(t.created_at, datetime)
+
+
+# ---- 清理逻辑测试 ----
+
+@pytest.mark.asyncio
+async def test_cleanup_removes_expired_tasks(tmp_path):
+    from api import TaskState, _tasks, _cleanup_expired_tasks
+
+    # 创建过期任务（25 小时前）
+    old_task = TaskState(task_id="old-task", output_dir=str(tmp_path / "old-task"))
+    old_task.status = "done"
+    old_task.completed_at = datetime.now() - timedelta(hours=25)
+    Path(old_task.output_dir).mkdir()
+    _tasks["old-task"] = old_task
+
+    # 创建未过期任务
+    new_task = TaskState(task_id="new-task", output_dir=str(tmp_path / "new-task"))
+    new_task.status = "done"
+    _tasks["new-task"] = new_task
+
+    await _cleanup_expired_tasks(ttl_seconds=86400)
+
+    assert "old-task" not in _tasks
+    assert "new-task" in _tasks
+    assert not Path(old_task.output_dir).exists()
+
+    # 清理
+    _tasks.clear()
+
+
+@pytest.mark.asyncio
+async def test_cleanup_skips_running_tasks(tmp_path):
+    from api import TaskState, _tasks, _cleanup_expired_tasks
+
+    running_task = TaskState(task_id="running-task", output_dir=str(tmp_path / "running"))
+    running_task.status = "running"
+    running_task.created_at = datetime.now() - timedelta(hours=25)
+    _tasks["running-task"] = running_task
+
+    await _cleanup_expired_tasks(ttl_seconds=86400)
+
+    assert "running-task" in _tasks  # 不应被清理
+    _tasks.clear()
+
+
+# ---- 接口测试 fixture ----
+
+@pytest.fixture
+def client():
+    from api import app
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def mock_generate():
+    """mock generate() 避免真实 LLM 调用，写入假 PPTX 文件"""
+    async def fake_generate(markdown_file, output_dir, **kwargs):
+        output_pptx = Path(output_dir) / "output.pptx"
+        output_pptx.write_bytes(b"FAKE_PPTX_CONTENT")
+
+    with patch("api.generate", new=fake_generate):
+        yield
+
+
+# ---- /health ----
+
+def test_health(client):
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+
+# ---- /generate/async ----
+
+def test_async_generate_returns_task_id(client, mock_generate):
+    with open("tests/fixtures/mini.md", "rb") as f:
+        resp = client.post(
+            "/generate/async",
+            files={"file": ("mini.md", f, "text/markdown")},
+        )
+    assert resp.status_code == 202
+    data = resp.json()
+    assert "task_id" in data
+    assert data["status"] == "pending"
+
+
+def test_async_invalid_file_rejected(client):
+    resp = client.post(
+        "/generate/async",
+        files={"file": ("test.txt", b"hello", "text/plain")},
+    )
+    assert resp.status_code == 422
+
+
+# ---- /tasks/{task_id} ----
+
+def test_task_status_pending(client, mock_generate):
+    with open("tests/fixtures/mini.md", "rb") as f:
+        resp = client.post(
+            "/generate/async",
+            files={"file": ("mini.md", f, "text/markdown")},
+        )
+    task_id = resp.json()["task_id"]
+    status_resp = client.get(f"/tasks/{task_id}")
+    assert status_resp.status_code == 200
+    assert status_resp.json()["status"] in ("pending", "running", "done")
+
+
+def test_task_not_found(client):
+    resp = client.get("/tasks/nonexistent-task-id")
+    assert resp.status_code == 404
+
+
+# ---- /tasks/{task_id}/download ----
+
+def test_task_download_done(client, tmp_path):
+    from api import TaskState, _tasks
+
+    task_id = "test-done-task"
+    pptx_path = tmp_path / "output.pptx"
+    pptx_path.write_bytes(b"FAKE_PPTX")
+
+    task = TaskState(task_id=task_id, output_dir=str(tmp_path))
+    task.status = "done"
+    task.output_path = str(pptx_path)
+    _tasks[task_id] = task
+
+    resp = client.get(f"/tasks/{task_id}/download")
+    assert resp.status_code == 200
+    assert "presentation" in resp.headers.get("content-disposition", "")
+    assert resp.content == b"FAKE_PPTX"
+
+    del _tasks[task_id]
+
+
+def test_task_download_not_ready(client, tmp_path):
+    from api import TaskState, _tasks
+
+    task_id = "test-running-task"
+    task = TaskState(task_id=task_id, output_dir=str(tmp_path))
+    task.status = "running"
+    _tasks[task_id] = task
+
+    resp = client.get(f"/tasks/{task_id}/download")
+    assert resp.status_code == 409
+
+    del _tasks[task_id]
+
+
+# ---- /generate/sync ----
+
+def test_sync_generate_returns_pptx(client, mock_generate):
+    with open("tests/fixtures/mini.md", "rb") as f:
+        resp = client.post(
+            "/generate/sync",
+            files={"file": ("mini.md", f, "text/markdown")},
+        )
+    assert resp.status_code == 200
+    assert "presentation" in resp.headers.get("content-disposition", "")
+    assert len(resp.content) > 0
+
+
+def test_sync_file_too_large(client):
+    large_content = b"# test\n" + b"x" * (1 * 1024 * 1024 + 1)  # 超过 1MB
+    resp = client.post(
+        "/generate/sync",
+        files={"file": ("big.md", large_content, "text/markdown")},
+    )
+    assert resp.status_code == 413
+
+
+def test_async_file_too_large(client):
+    large_content = b"# test\n" + b"x" * (1 * 1024 * 1024 + 1)
+    resp = client.post(
+        "/generate/async",
+        files={"file": ("big.md", large_content, "text/markdown")},
+    )
+    assert resp.status_code == 413
+
+
+def test_sync_invalid_file_rejected(client):
+    resp = client.post(
+        "/generate/sync",
+        files={"file": ("test.txt", b"hello", "text/plain")},
+    )
+    assert resp.status_code == 422

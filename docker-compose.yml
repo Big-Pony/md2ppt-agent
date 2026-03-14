@@ -1,0 +1,21 @@
+services:
+  lite-presenter:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config.yaml:/app/config.yaml   # 可选：挂载配置文件（env 优先）
+      - ./workspaces:/app/workspaces     # 持久化任务文件
+    env_file:
+      - path: .env
+        required: false                  # .env 不存在时不报错
+    environment:
+      - TASK_TTL_SECONDS=86400
+      - CLEANUP_INTERVAL=300
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
