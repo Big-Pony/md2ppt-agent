@@ -17,3 +17,4 @@ config.yaml
 docs
 input-demo
 pnpm-lock.yaml
+CLAUDE.md

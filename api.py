@@ -248,6 +248,105 @@ async def generate_sync(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class TextGenerateRequest(BaseModel):
+    content: str
+    prompt: str = "请根据文稿内容制作幻灯片"
+    language: str = "zh"
+    aspect_ratio: str = "16:9"
+    mode: str = "parallel"
+    concurrency: int = 5
+    max_retries: int = 3
+    fix_history: bool = False
+
+
+@app.post("/generate/text/async", response_model=TaskResponse, status_code=202)
+async def generate_text_async(req: TextGenerateRequest):
+    _validate_params(req.language, req.aspect_ratio, req.mode, req.concurrency, req.max_retries)
+
+    task_id = str(uuid.uuid4())
+    output_dir = WORKSPACES_DIR / task_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    md_path = output_dir / "input.md"
+    md_path.write_text(req.content, encoding="utf-8")
+
+    task = TaskState(task_id=task_id, output_dir=str(output_dir))
+    _tasks[task_id] = task
+
+    async def _run():
+        task.status = "running"
+        try:
+            await generate(
+                markdown_file=str(md_path),
+                output_dir=str(output_dir),
+                config_file=CONFIG_FILE,
+                language=req.language,
+                aspect_ratio=req.aspect_ratio,
+                prompt=req.prompt,
+                mode=req.mode,
+                concurrency=req.concurrency,
+                max_retries=req.max_retries,
+                fix_history=req.fix_history,
+            )
+            output_pptx = output_dir / "output.pptx"
+            task.output_path = str(output_pptx) if output_pptx.exists() else None
+            task.status = "done"
+            task.completed_at = datetime.now()
+        except Exception as e:
+            task.status = "failed"
+            task.error = str(e)
+            task.completed_at = datetime.now()
+
+    asyncio.create_task(_run())
+    return TaskResponse(task_id=task_id, status=task.status)
+
+
+@app.post("/generate/text/sync")
+async def generate_text_sync(req: TextGenerateRequest):
+    _validate_params(req.language, req.aspect_ratio, req.mode, req.concurrency, req.max_retries)
+
+    task_id = str(uuid.uuid4())
+    output_dir = WORKSPACES_DIR / task_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    md_path = output_dir / "input.md"
+    md_path.write_text(req.content, encoding="utf-8")
+
+    task = TaskState(task_id=task_id, output_dir=str(output_dir))
+    _tasks[task_id] = task
+    task.status = "running"
+
+    try:
+        await generate(
+            markdown_file=str(md_path),
+            output_dir=str(output_dir),
+            config_file=CONFIG_FILE,
+            language=req.language,
+            aspect_ratio=req.aspect_ratio,
+            prompt=req.prompt,
+            mode=req.mode,
+            concurrency=req.concurrency,
+            max_retries=req.max_retries,
+            fix_history=req.fix_history,
+        )
+        output_pptx = output_dir / "output.pptx"
+        if not output_pptx.exists():
+            raise RuntimeError("PPTX 文件未生成")
+        task.status = "done"
+        task.output_path = str(output_pptx)
+        task.completed_at = datetime.now()
+        return FileResponse(
+            path=str(output_pptx),
+            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            filename="presentation.pptx",
+        )
+    except Exception as e:
+        task.status = "failed"
+        task.error = str(e)
+        task.completed_at = datetime.now()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 class TaskDetailResponse(BaseModel):
     task_id: str
     status: str
