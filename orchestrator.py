@@ -42,7 +42,7 @@ class Orchestrator:
         language: str,
         adapter: ModelAdapter,
         aspect_ratio: str = "16:9",
-        max_concurrent: int = 5,
+        max_concurrent: int = 40,
         max_retries: int = 3,
         fix_history: bool = False,
         llm_text: LLM | None = None,
@@ -106,9 +106,10 @@ class Orchestrator:
         plan = await self.plan(markdown_content, image_list, prompt)
         info(f"[Orchestrator] 规划完成: {len(plan.slides)} 页幻灯片，主题: {plan.theme}")
 
-        # Phase 2: 并行生成
+        # Phase 2: 并行生成（并发数动态取页数与上限的最小值）
         slides_dir = self.workspace / "slides"
         slides_dir.mkdir(exist_ok=True)
+        self.max_concurrent = min(len(plan.slides), self.max_concurrent)
         info(f"[Orchestrator] Phase 2: 并行生成 {len(plan.slides)} 页幻灯片 (并发={self.max_concurrent})...")
         results = await self.generate_all(plan, slides_dir)
 

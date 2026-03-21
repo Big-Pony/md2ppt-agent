@@ -55,7 +55,7 @@ async def generate(
     aspect_ratio: str = "16:9",
     prompt: str = "请根据文稿内容制作幻灯片",
     mode: str = "parallel",
-    concurrency: int = 5,
+    concurrency: int = 40,
     max_retries: int = 3,
     fix_history: bool = False,
 ):
@@ -263,8 +263,8 @@ def main():
     parser.add_argument(
         "--concurrency",
         type=int,
-        default=5,
-        help="parallel 模式的最大并发数 (默认: 5)",
+        default=40,
+        help="parallel 模式的最大并发数 (默认: 40，自动取页数与该值的最小值)",
     )
     parser.add_argument(
         "--max-retries",

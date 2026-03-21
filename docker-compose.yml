@@ -4,11 +4,9 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./config.yaml:/app/config.yaml   # 可选：挂载配置文件（env 优先）
-      - ./workspaces:/app/workspaces     # 持久化任务文件
+      - ./workspaces:/app/workspaces
     env_file:
-      - path: .env
-        required: false                  # .env 不存在时不报错
+      - .env
     environment:
       - TASK_TTL_SECONDS=86400
       - CLEANUP_INTERVAL=300

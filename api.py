@@ -128,8 +128,8 @@ def _validate_params(language: str, aspect_ratio: str, mode: str, concurrency: i
         raise HTTPException(status_code=422, detail=f"aspect_ratio 必须是 {_VALID_ASPECT_RATIOS}")
     if mode not in _VALID_MODES:
         raise HTTPException(status_code=422, detail=f"mode 必须是 {_VALID_MODES}")
-    if not (1 <= concurrency <= 20):
-        raise HTTPException(status_code=422, detail="concurrency 必须在 1-20 之间")
+    if not (1 <= concurrency <= 40):
+        raise HTTPException(status_code=422, detail="concurrency 必须在 1-40 之间")
     if not (0 <= max_retries <= 10):
         raise HTTPException(status_code=422, detail="max_retries 必须在 0-10 之间")
 
@@ -148,7 +148,7 @@ async def generate_async(
     language: str = Form("zh"),
     aspect_ratio: str = Form("16:9"),
     mode: str = Form("parallel"),
-    concurrency: int = Form(5),
+    concurrency: int = Form(40),
     max_retries: int = Form(3),
     fix_history: bool = Form(False),
 ):
@@ -199,7 +199,7 @@ async def generate_sync(
     language: str = Form("zh"),
     aspect_ratio: str = Form("16:9"),
     mode: str = Form("parallel"),
-    concurrency: int = Form(5),
+    concurrency: int = Form(40),
     max_retries: int = Form(3),
     fix_history: bool = Form(False),
 ):
@@ -238,7 +238,7 @@ async def generate_sync(
         task.completed_at = datetime.now()
         return FileResponse(
             path=str(output_pptx),
-            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            media_type="application/octet-stream",
             filename="presentation.pptx",
         )
     except Exception as e:
@@ -254,7 +254,7 @@ class TextGenerateRequest(BaseModel):
     language: str = "zh"
     aspect_ratio: str = "16:9"
     mode: str = "parallel"
-    concurrency: int = 5
+    concurrency: int = 40
     max_retries: int = 3
     fix_history: bool = False
 
@@ -337,7 +337,7 @@ async def generate_text_sync(req: TextGenerateRequest):
         task.completed_at = datetime.now()
         return FileResponse(
             path=str(output_pptx),
-            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            media_type="application/octet-stream",
             filename="presentation.pptx",
         )
     except Exception as e:
@@ -375,6 +375,6 @@ async def download_task(task_id: str):
         raise HTTPException(status_code=404, detail="PPTX 文件不存在或已被清理")
     return FileResponse(
         path=task.output_path,
-        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        media_type="application/octet-stream",
         filename=f"presentation_{task_id[:8]}.pptx",
     )
