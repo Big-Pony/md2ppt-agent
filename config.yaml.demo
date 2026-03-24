@@ -10,6 +10,7 @@ api_key: "sk-xxxx"
 context_window: 128000
 context_folding: true
 max_context_folds: 5
+thinking: false          # 是否开启模型思考（reasoning）功能，开启后 token 消耗增加
 
 # 纯文本模型（规划 + 首次生成 + 无截图修复）
 # base_url / api_key 不填则继承主模型

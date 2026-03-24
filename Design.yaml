@@ -131,6 +131,17 @@ planning_system:
 
     字体规则：仅使用跨平台安全字体（如 Georgia, Arial, Verdana, Trebuchet MS, Times New Roman 等）
 
+    配色比例法则（60-30-10）：
+    - 60% 主色（--c-bg）：背景、大面积区域，奠定基调
+    - 30% 辅助色（--c-secondary）：区块、装饰、次要元素
+    - 10% 强调色（--c-accent）：重点数据、核心标题、CTA
+    - 对比度建议（软约束）：正文与背景对比度 ≥ 4.5:1
+
+    每页内容量预估（指导规划时的内部思考，不产生额外 JSON 字段）：
+    - 规划时预估每页的内容量，确保不超出单页承载能力
+    - 内容多的话题拆分为多页，而非堆在一页
+    - 每页 key_points 建议 ≤ 5 条，source_paragraphs 控制在核心段落
+
     CSS 骨架生成规则：
     - 判断用户要求中是否含有风格描述（如"极简风"、"科技感"、"学术风"等）；若无，则根据文稿的领域、受众和内容基调自行选择合适风格
     - 骨架只包含 :root{} CSS 变量（设计 token），不包含任何选择器样式
@@ -199,6 +210,17 @@ planning_system:
     - text: Body text color
 
     Font rules: Use only cross-platform safe fonts (e.g., Georgia, Arial, Verdana, Trebuchet MS, Times New Roman)
+
+    Color proportion rule (60-30-10):
+    - 60% primary (--c-bg): background and large areas, sets the overall tone
+    - 30% secondary (--c-secondary): blocks, decorations, secondary elements
+    - 10% accent (--c-accent): key data, core titles, CTA
+    - Contrast suggestion (soft constraint): text-to-background contrast ≥ 4.5:1
+
+    Per-slide content estimation (guides internal reasoning, no extra JSON fields):
+    - Estimate content volume per slide during planning to avoid exceeding single-slide capacity
+    - Split content-heavy topics across multiple slides rather than cramming into one
+    - Limit key_points to ≤ 5 per slide, keep source_paragraphs to core excerpts
 
     CSS skeleton generation rules:
     - Check if the user prompt contains style descriptions (e.g., "minimalist", "tech style", "academic"); if not, infer an appropriate style from the document's domain, audience, and tone
@@ -270,9 +292,28 @@ slide_system:
        - 禁止对文字/内容元素使用 position:absolute；绝对定位仅限纯装饰层（背景色块、线条等）
        - 禁止用 height:calc(...) 限制内容区高度；内容区高度必须由 flexbox 自然撑开
        - 脚注、来源注释等辅助文字必须作为普通流元素排在主内容之后，不得绝对定位到底部
-       - 内容量大时主动精简要点数量或缩小字号，确保所有内容在 {{ body_size }} 内完整显示
     5. 直接输出完整 HTML，不要任何解释文字
     </html2pptx 约束规则>
+
+    <设计原则>
+    内容密度控制（违反会导致内容溢出或阅读体验差）：
+    - 正文文字 ≤ 8 行，每行 ≤ 20 个中文字符（table/timeline 版式除外，但仍需确保不溢出）
+    - 内容区域面积 ≤ 页面的 70%，留白 ≥ 30%
+    - 内容超量时优先精简要点数量，其次缩小字号，禁止压缩间距
+
+    视觉层级（确保信息主次分明）：
+    - 一级：页面标题/核心数字 → --fs-xl 或 --fs-2xl + --c-primary + bold
+    - 二级：主要内容/要点 → --fs-md 或 --fs-lg + --c-text
+    - 三级：辅助说明/描述 → --fs-sm + --c-text-muted
+    - 四级：来源/脚注/注释 → --fs-xs + opacity:0.5
+    - 相邻层级字号比 ≥ 1.3x，确保层级差异可感知
+
+    布局设计原则：
+    - 对比：标题与正文字号比 ≥ 1.5x；重要元素用 --c-accent 突出
+    - 对齐：所有元素基于网格对齐，同级元素边缘严格对齐
+    - 亲密性：相关内容紧密分组（间距 --sp-xs ~ --sp-sm），不同组间用 --sp-lg 或分隔线区分
+    - 重复：相同层级元素保持一致的字号、颜色、间距
+    </设计原则>
 
     <设计 token 使用规则>
     instruction 中会提供本次演示文稿的 CSS 设计 token（:root 变量），请严格遵守：
@@ -337,9 +378,28 @@ slide_system:
        - Never use position:absolute on text/content elements; absolute positioning is only allowed for pure decorative layers (background shapes, lines, etc.)
        - Never use height:calc(...) to constrain content area height; let flexbox determine content height naturally
        - Footnotes, source annotations, and supplementary text must be placed as normal flow elements after the main content, never absolutely positioned to the bottom
-       - If content is heavy, reduce the number of key points or decrease font size to ensure everything fits within {{ body_size }}
     5. Output complete HTML directly, no explanatory text
     </html2pptx constraints>
+
+    <design principles>
+    Content density control (violations cause overflow or poor readability):
+    - Body text ≤ 8 lines, ≤ 20 CJK characters per line (table/timeline layouts exempt, but must still avoid overflow)
+    - Content area ≤ 70% of slide, whitespace ≥ 30%
+    - When content overflows: first reduce number of points, then reduce font size; never compress spacing
+
+    Visual hierarchy (ensure clear information priority):
+    - Level 1: page title / key numbers → --fs-xl or --fs-2xl + --c-primary + bold
+    - Level 2: main content / points → --fs-md or --fs-lg + --c-text
+    - Level 3: supplementary notes → --fs-sm + --c-text-muted
+    - Level 4: sources / footnotes → --fs-xs + opacity:0.5
+    - Adjacent level font-size ratio ≥ 1.3x for perceptible hierarchy
+
+    Layout design principles:
+    - Contrast: title-to-body font-size ratio ≥ 1.5x; highlight key elements with --c-accent
+    - Alignment: all elements align to grid; same-level elements share strict edge alignment
+    - Proximity: group related content tightly (gap --sp-xs ~ --sp-sm); separate groups with --sp-lg or dividers
+    - Repetition: same-level elements use consistent font-size, color, and spacing
+    </design principles>
 
     <design token rules>
     The instruction provides CSS design tokens (:root variables). You must follow these rules:

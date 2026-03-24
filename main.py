@@ -28,6 +28,7 @@ def _build_sub_llm(
     sub_cfg: dict,
     main_cfg: dict,
     main_adapter: ModelAdapter,
+    thinking: bool = False,
 ) -> tuple[LLM, ModelAdapter]:
     """从 sub_cfg 构建独立的 LLM + adapter。
     base_url / api_key 未填写时继承主模型配置。
@@ -44,6 +45,9 @@ def _build_sub_llm(
         existing = merged.get("client_kwargs", {})
         existing.update(extra_kwargs)
         merged["client_kwargs"] = existing
+    if thinking:
+        sp = merged.setdefault("sampling_parameters", {})
+        sp.setdefault("extra_body", {})["thinking"] = {"type": "enabled"}
     return LLM(**merged), adapter
 
 
@@ -75,6 +79,7 @@ async def generate(
     context_window = config_data.pop("context_window", 200000)
     context_folding = config_data.pop("context_folding", True)
     max_context_folds = config_data.pop("max_context_folds", 5)
+    thinking = config_data.pop("thinking", False)
 
     # 提取 text_model / vision_model 子配置（在主 LLM 构建前 pop，避免干扰）
     text_model_cfg = config_data.pop("text_model", None)
@@ -88,12 +93,17 @@ async def generate(
         existing.update(extra_kwargs)
         llm_config["client_kwargs"] = existing
 
+    # 将 thinking 开关注入 sampling_parameters
+    if thinking:
+        sp = llm_config.setdefault("sampling_parameters", {})
+        sp.setdefault("extra_body", {})["thinking"] = {"type": "enabled"}
+
     llm = LLM(**llm_config)
 
     # 构建可选的文本模型 / 视觉模型（不配置则运行时 fallback 到主模型）
     main_base = {"base_url": llm_config.get("base_url"), "api_key": llm_config.get("api_key")}
-    llm_text, adapter_text = _build_sub_llm(text_model_cfg, main_base, adapter) if text_model_cfg else (None, None)
-    llm_vision, adapter_vision = _build_sub_llm(vision_model_cfg, main_base, adapter) if vision_model_cfg else (None, None)
+    llm_text, adapter_text = _build_sub_llm(text_model_cfg, main_base, adapter, thinking) if text_model_cfg else (None, None)
+    llm_vision, adapter_vision = _build_sub_llm(vision_model_cfg, main_base, adapter, thinking) if vision_model_cfg else (None, None)
 
     # 2. 创建工作目录
     workspace = Path(output_dir).absolute()
