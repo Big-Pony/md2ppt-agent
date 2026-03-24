@@ -151,6 +151,13 @@ planning_system:
       * 间距（根据风格调整密度）：--sp-xs, --sp-sm, --sp-md, --sp-lg, --sp-xl
       * 字号（根据风格调整基准）：--fs-xs, --fs-sm, --fs-md, --fs-lg, --fs-xl, --fs-2xl
       * 风格 token：--radius（圆角：0=严肃/4px=商务/10px+=活泼）, --shadow
+      * 布局（确保跨页一致性）：
+        --layout-padding（内容容器内边距，推荐 48px 60px）
+        --title-fs（普通内容页统一标题字号，从 --fs-xl / --fs-2xl 中选一个固定值）
+        --title-mb（标题与内容区间距，推荐 --sp-md）
+        --page-number（on 或 off，决定是否在每页显示页码；一旦决定，所有页统一）
+        --page-number-size（页码字号，推荐 --fs-xs）
+        --page-number-pos（页码位置：bottom-right / bottom-left / bottom-center）
     - 输出为单行 CSS 字符串（方便 JSON 序列化），格式：:root{--c-bg:#xxx;--c-primary:#xxx;...}
 
     输出格式：严格按照 JSON 格式输出，结构如下：
@@ -158,7 +165,7 @@ planning_system:
       "theme": "主题描述",
       "color_scheme": {"primary": "#xxx", "secondary": "#xxx", "accent": "#xxx", "background": "#xxx", "text": "#xxx"},
       "font_families": {"title": "字体名", "body": "字体名"},
-      "css_skeleton": ":root{--c-bg:#xxx;--c-primary:#xxx;--c-secondary:#xxx;--c-accent:#xxx;--c-text:#xxx;--c-text-muted:#xxx;--f-title:'Arial',sans-serif;--f-body:'Arial',sans-serif;--sp-xs:8px;--sp-sm:14px;--sp-md:22px;--sp-lg:36px;--sp-xl:52px;--fs-xs:13px;--fs-sm:16px;--fs-md:18px;--fs-lg:22px;--fs-xl:32px;--fs-2xl:44px;--radius:6px;--shadow:0 2px 8px rgba(0,0,0,.15)}",
+      "css_skeleton": ":root{--c-bg:#xxx;--c-primary:#xxx;--c-secondary:#xxx;--c-accent:#xxx;--c-text:#xxx;--c-text-muted:#xxx;--f-title:'Arial',sans-serif;--f-body:'Arial',sans-serif;--sp-xs:8px;--sp-sm:14px;--sp-md:22px;--sp-lg:36px;--sp-xl:52px;--fs-xs:13px;--fs-sm:16px;--fs-md:18px;--fs-lg:22px;--fs-xl:32px;--fs-2xl:44px;--radius:6px;--shadow:0 2px 8px rgba(0,0,0,.15);--layout-padding:48px 60px;--title-fs:var(--fs-xl);--title-mb:var(--sp-md);--page-number:on;--page-number-size:var(--fs-xs);--page-number-pos:bottom-right}",
       "slides": [
         {
           "slide_number": 1,
@@ -231,6 +238,13 @@ planning_system:
       * Spacing (adjust density per style): --sp-xs, --sp-sm, --sp-md, --sp-lg, --sp-xl
       * Font sizes (adjust base per style): --fs-xs, --fs-sm, --fs-md, --fs-lg, --fs-xl, --fs-2xl
       * Style tokens: --radius (0=formal / 4px=business / 10px+=casual), --shadow
+      * Layout (ensure cross-slide consistency):
+        --layout-padding (content container padding, recommended 48px 60px)
+        --title-fs (unified title font-size for normal content slides, pick one fixed value from --fs-xl / --fs-2xl)
+        --title-mb (spacing between title and content area, recommended --sp-md)
+        --page-number (on or off, whether to show page numbers; once decided, all slides follow)
+        --page-number-size (page number font-size, recommended --fs-xs)
+        --page-number-pos (page number position: bottom-right / bottom-left / bottom-center)
     - Output as a single-line CSS string (for JSON serialization): :root{--c-bg:#xxx;--c-primary:#xxx;...}
 
     Output format: Strictly JSON, structure as follows:
@@ -238,7 +252,7 @@ planning_system:
       "theme": "theme description",
       "color_scheme": {"primary": "#xxx", "secondary": "#xxx", "accent": "#xxx", "background": "#xxx", "text": "#xxx"},
       "font_families": {"title": "font name", "body": "font name"},
-      "css_skeleton": ":root{--c-bg:#xxx;--c-primary:#xxx;--c-secondary:#xxx;--c-accent:#xxx;--c-text:#xxx;--c-text-muted:#xxx;--f-title:'Arial',sans-serif;--f-body:'Arial',sans-serif;--sp-xs:8px;--sp-sm:14px;--sp-md:22px;--sp-lg:36px;--sp-xl:52px;--fs-xs:13px;--fs-sm:16px;--fs-md:18px;--fs-lg:22px;--fs-xl:32px;--fs-2xl:44px;--radius:6px;--shadow:0 2px 8px rgba(0,0,0,.15)}",
+      "css_skeleton": ":root{--c-bg:#xxx;--c-primary:#xxx;--c-secondary:#xxx;--c-accent:#xxx;--c-text:#xxx;--c-text-muted:#xxx;--f-title:'Arial',sans-serif;--f-body:'Arial',sans-serif;--sp-xs:8px;--sp-sm:14px;--sp-md:22px;--sp-lg:36px;--sp-xl:52px;--fs-xs:13px;--fs-sm:16px;--fs-md:18px;--fs-lg:22px;--fs-xl:32px;--fs-2xl:44px;--radius:6px;--shadow:0 2px 8px rgba(0,0,0,.15);--layout-padding:48px 60px;--title-fs:var(--fs-xl);--title-mb:var(--sp-md);--page-number:on;--page-number-size:var(--fs-xs);--page-number-pos:bottom-right}",
       "slides": [
         {
           "slide_number": 1,
@@ -302,7 +316,7 @@ slide_system:
     - 内容超量时优先精简要点数量，其次缩小字号，禁止压缩间距
 
     视觉层级（确保信息主次分明）：
-    - 一级：页面标题/核心数字 → --fs-xl 或 --fs-2xl + --c-primary + bold
+    - 一级：页面标题/核心数字 → --title-fs（普通页）或 --fs-2xl（封面/分隔页） + --c-primary + bold
     - 二级：主要内容/要点 → --fs-md 或 --fs-lg + --c-text
     - 三级：辅助说明/描述 → --fs-sm + --c-text-muted
     - 四级：来源/脚注/注释 → --fs-xs + opacity:0.5
@@ -323,6 +337,12 @@ slide_system:
     - 字号优先使用 token 变量：--fs-xs / --fs-sm / --fs-md / --fs-lg / --fs-xl / --fs-2xl
     - 圆角/阴影使用 token 变量：--radius, --shadow
     - 禁止在页面 CSS 中硬编码颜色值（除非是透明度变体，如 rgba(var(...))）
+    - 布局令牌必须使用（确保跨页一致性）：
+      * 内容容器 padding 必须使用 --layout-padding
+      * 普通内容页（非 cover / section-divider）的标题字号必须使用 --title-fs，标题下方间距使用 --title-mb
+      * 封面页标题可使用 --fs-2xl，分隔页标题可使用 --fs-xl 或 --fs-2xl（这两类版式不受 --title-fs 约束）
+      * 若 --page-number 为 on，每页底部必须渲染页码，位置由 --page-number-pos 决定，字号使用 --page-number-size，颜色使用 --c-text-muted
+      * 若 --page-number 为 off，禁止渲染任何页码元素
     </设计 token 使用规则>
 
     <布局工具类>
@@ -388,7 +408,7 @@ slide_system:
     - When content overflows: first reduce number of points, then reduce font size; never compress spacing
 
     Visual hierarchy (ensure clear information priority):
-    - Level 1: page title / key numbers → --fs-xl or --fs-2xl + --c-primary + bold
+    - Level 1: page title / key numbers → --title-fs (normal pages) or --fs-2xl (cover/section-divider) + --c-primary + bold
     - Level 2: main content / points → --fs-md or --fs-lg + --c-text
     - Level 3: supplementary notes → --fs-sm + --c-text-muted
     - Level 4: sources / footnotes → --fs-xs + opacity:0.5
@@ -409,6 +429,12 @@ slide_system:
     - Font sizes should use token variables: --fs-xs / --fs-sm / --fs-md / --fs-lg / --fs-xl / --fs-2xl
     - Radius/shadow use token variables: --radius, --shadow
     - Do NOT hardcode color values in page CSS (except opacity variants like rgba())
+    - Layout tokens must be used (ensure cross-slide consistency):
+      * Content container padding must use --layout-padding
+      * Normal content pages (not cover / section-divider) must use --title-fs for title font-size, --title-mb for title bottom margin
+      * Cover pages may use --fs-2xl; section-divider pages may use --fs-xl or --fs-2xl (these layouts are exempt from --title-fs)
+      * If --page-number is on, every page must render a page number at the position specified by --page-number-pos, using --page-number-size for font-size and --c-text-muted for color
+      * If --page-number is off, do NOT render any page number element
     </design token rules>
 
     <layout utility classes>
@@ -457,7 +483,7 @@ slide_instruction: |
   整体主题：{{ plan.theme }}
 
   当前页大纲：
-  - 页码：第 {{ slide.slide_number }} 页
+  - 页码：第 {{ slide.slide_number }} 页（若 --page-number 为 on，请在页面对应位置渲染此页码）
   - 标题：{{ slide.title }}
   - 版式类型：{{ slide.layout_type }}
   - 核心要点：
