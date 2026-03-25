@@ -3066,6 +3066,15 @@ async function html2pptx(htmlFile, pres, options = {}) {
         height: Math.round(bodyDimensions.height)
       });
 
+      // 提取演讲者备注（必须在 extractSlideData 之前，因为 el.remove 会修改 DOM）
+      const speakerNotes = await page.evaluate(() => {
+        const el = document.querySelector('.speaker-notes');
+        if (!el) return null;
+        const text = (el.innerText || el.textContent || '').trim();
+        el.remove();  // 从 DOM 移除，避免被 extractSlideData 当作普通元素处理
+        return text || null;
+      });
+
       slideData = await extractSlideData(page);
 
       // Collect all validation errors before rasterization
@@ -3135,6 +3144,11 @@ async function html2pptx(htmlFile, pres, options = {}) {
 
     await addBackground(slideData, targetSlide, tmpDir);
     addElements(slideData, targetSlide, pres, soft);
+
+    // 写入演讲者备注
+    if (speakerNotes) {
+      targetSlide.addNotes(speakerNotes);
+    }
 
     return { slide: targetSlide, placeholders: slideData.placeholders };
   } catch (error) {

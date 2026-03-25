@@ -138,6 +138,7 @@ _OVERFLOW_CHECK_JS = """
     const seenB = new Set(), seenR = new Set(), seenCY = new Set(), seenCX = new Set();
     document.querySelectorAll('*').forEach(el => {
         if (el === document.body || el === document.documentElement) return;
+        if (el.classList && el.classList.contains('speaker-notes')) return;
         const rect = el.getBoundingClientRect();
         if (rect.height === 0 || rect.width === 0) return;
         const cls = el.className && typeof el.className === 'string'
@@ -191,6 +192,7 @@ _LAYOUT_DUMP_JS = """
     // 收集所有可见元素
     const all = Array.from(document.querySelectorAll('*')).filter(el => {
         if (el === document.body || el === document.documentElement) return false;
+        if (el.classList && el.classList.contains('speaker-notes')) return false;
         const r = el.getBoundingClientRect();
         return r.width >= 20 && r.height >= 10;
     });
