@@ -8,7 +8,7 @@ from openai.types.chat.chat_completion_message_tool_call import (
     Function,
 )
 from openai.types.completion_usage import CompletionUsage
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from log import warning as _warn_log
 
@@ -114,6 +114,28 @@ class SlideOutline(BaseModel):
             _warn_log(f"无效的 layout_type '{v}'，降级为 'key-points'")
             return "key-points"
         return v
+
+    @model_validator(mode="after")
+    def truncate_source_paragraphs(self) -> "SlideOutline":
+        """source_paragraphs 总长度超过 300 字时，从后向前截断。"""
+        max_chars = 300
+        total = sum(len(p) for p in self.source_paragraphs)
+        if total <= max_chars:
+            return self
+        # 从前往后保留，直到累计超过上限
+        kept: list[str] = []
+        acc = 0
+        for p in self.source_paragraphs:
+            if acc + len(p) > max_chars:
+                remaining = max_chars - acc
+                if remaining > 20:  # 至少保留 20 字才有意义
+                    kept.append(p[:remaining] + "…")
+                break
+            kept.append(p)
+            acc += len(p)
+        self.source_paragraphs = kept
+        _warn_log(f"第 {self.slide_number} 页 source_paragraphs 超过 {max_chars} 字（{total} 字），已截断")
+        return self
 
 
 class DesignPlan(BaseModel):
