@@ -150,7 +150,7 @@ async def generate_async(
     mode: str = Form("parallel"),
     concurrency: int = Form(40),
     max_retries: int = Form(3),
-    fix_history: bool = Form(False),
+    fix_history: bool = Form(True),
 ):
     _validate_md_file(file)
     _validate_params(language, aspect_ratio, mode, concurrency, max_retries)
@@ -201,7 +201,7 @@ async def generate_sync(
     mode: str = Form("parallel"),
     concurrency: int = Form(40),
     max_retries: int = Form(3),
-    fix_history: bool = Form(False),
+    fix_history: bool = Form(True),
 ):
     _validate_md_file(file)
     _validate_params(language, aspect_ratio, mode, concurrency, max_retries)
@@ -256,7 +256,7 @@ class TextGenerateRequest(BaseModel):
     mode: str = "parallel"
     concurrency: int = 40
     max_retries: int = 3
-    fix_history: bool = False
+    fix_history: bool = True
 
 
 @app.post("/generate/text/async", response_model=TaskResponse, status_code=202)

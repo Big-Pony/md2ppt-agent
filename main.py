@@ -61,7 +61,7 @@ async def generate(
     mode: str = "parallel",
     concurrency: int = 40,
     max_retries: int = 3,
-    fix_history: bool = False,
+    fix_history: bool = True,
 ):
     # 1. 加载配置
     config_path = Path(config_file)
@@ -284,9 +284,9 @@ def main():
     )
     parser.add_argument(
         "--fix-history",
-        action="store_true",
-        default=False,
-        help="[调试] 重试时将历史失败记录传给 LLM，辅助修复（docker 部署默认关闭）",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="重试时将历史失败记录传给 LLM，辅助修复（默认开启，--no-fix-history 关闭）",
     )
 
     args = parser.parse_args()

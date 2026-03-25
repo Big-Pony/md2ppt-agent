@@ -44,7 +44,7 @@ class Orchestrator:
         aspect_ratio: str = "16:9",
         max_concurrent: int = 40,
         max_retries: int = 3,
-        fix_history: bool = False,
+        fix_history: bool = True,
         llm_text: LLM | None = None,
         llm_vision: LLM | None = None,
         adapter_text: ModelAdapter | None = None,
