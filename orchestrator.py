@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -25,6 +26,34 @@ _BODY_SIZE_MAP = {
     "A2": "1587x2244",
     "A3": "1122x1587",
     "A4": "794x1123",
+}
+
+# 必需的 CSS 变量及其默认值
+_REQUIRED_CSS_VARS = {
+    "--c-bg": "#f5f7fa",
+    "--c-primary": "#1e3a5f",
+    "--c-secondary": "#4a6fa5",
+    "--c-accent": "#e07a5f",
+    "--c-text": "#2d3748",
+    "--c-text-muted": "#718096",
+    "--f-title": "'Arial', sans-serif",
+    "--f-body": "'Arial', sans-serif",
+    "--sp-xs": "8px",
+    "--sp-sm": "14px",
+    "--sp-md": "22px",
+    "--sp-lg": "36px",
+    "--sp-xl": "52px",
+    "--fs-xs": "13px",
+    "--fs-sm": "16px",
+    "--fs-md": "18px",
+    "--fs-lg": "22px",
+    "--fs-xl": "32px",
+    "--fs-2xl": "44px",
+    "--radius": "6px",
+    "--shadow": "0 2px 8px rgba(0,0,0,.15)",
+    "--layout-padding": "48px 60px",
+    "--title-fs": "var(--fs-xl)",
+    "--title-mb": "var(--sp-md)",
 }
 
 
@@ -155,7 +184,36 @@ class Orchestrator:
                 f"规划阶段 JSON 解析失败: {e}\n原始内容: {cleaned[:500]}"
             ) from e
 
+        # 校验 css_skeleton
+        self._validate_css_skeleton(plan)
+
         return plan
+
+    def _validate_css_skeleton(self, plan: DesignPlan) -> None:
+        """校验 css_skeleton 中的必需变量，缺失则补全默认值。"""
+        skeleton = plan.css_skeleton
+        if not skeleton:
+            # 完全为空，用全部默认值构建
+            pairs = ";".join(f"{k}:{v}" for k, v in _REQUIRED_CSS_VARS.items())
+            plan.css_skeleton = f":root{{{pairs}}}"
+            warning("[Orchestrator] css_skeleton 为空，已使用默认值补全")
+            return
+
+        missing = []
+        for var_name, default_val in _REQUIRED_CSS_VARS.items():
+            # 检查变量名是否出现在 skeleton 中
+            if var_name + ":" not in skeleton and var_name + " :" not in skeleton:
+                missing.append((var_name, default_val))
+
+        if missing:
+            # 在 :root{...} 的闭合大括号前插入缺失变量
+            patch = ";" + ";".join(f"{k}:{v}" for k, v in missing)
+            if skeleton.rstrip().endswith("}"):
+                plan.css_skeleton = skeleton.rstrip()[:-1] + patch + "}"
+            else:
+                plan.css_skeleton = skeleton + patch
+            names = ", ".join(k for k, _ in missing)
+            warning(f"[Orchestrator] css_skeleton 缺失变量已补全: {names}")
 
     async def generate_all(
         self, plan: DesignPlan, slides_dir: Path
