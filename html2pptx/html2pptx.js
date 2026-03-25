@@ -3007,6 +3007,7 @@ async function html2pptx(htmlFile, pres, options = {}) {
 
     let bodyDimensions;
     let slideData;
+    let speakerNotes = null;
 
     const filePath = path.isAbsolute(htmlFile) ? htmlFile : path.join(process.cwd(), htmlFile);
     const validationErrors = [];
@@ -3067,7 +3068,7 @@ async function html2pptx(htmlFile, pres, options = {}) {
       });
 
       // 提取演讲者备注（必须在 extractSlideData 之前，因为 el.remove 会修改 DOM）
-      const speakerNotes = await page.evaluate(() => {
+      speakerNotes = await page.evaluate(() => {
         const el = document.querySelector('.speaker-notes');
         if (!el) return null;
         const text = (el.innerText || el.textContent || '').trim();
