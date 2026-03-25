@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -287,6 +288,56 @@ _LAYOUT_DUMP_JS = """
     return `画布：${slideW}×${slideH}px\\n元素布局（有问题优先，面积降序）：\\n` + rows.join('\\n');
 }
 """
+
+
+# 禁止使用的 HTML 标签
+_FORBIDDEN_TAGS_RE = re.compile(
+    r'<\s*(label|mark|figure|figcaption|blockquote|cite|abbr|time|details|summary|dl|dt|dd)\b',
+    re.IGNORECASE,
+)
+
+# 网络字体引用
+_WEB_FONT_RE = re.compile(
+    r'fonts\.googleapis\.com|@font-face',
+    re.IGNORECASE,
+)
+
+
+def pre_validate_html(html_content: str, expected_body_size: str = "1280x720") -> list[str]:
+    """轻量级 HTML 预校验，只检测高置信度问题。
+
+    返回问题列表，空列表表示通过。
+    """
+    issues = []
+
+    # 1. 检测禁止的 HTML 标签
+    for match in _FORBIDDEN_TAGS_RE.finditer(html_content):
+        tag = match.group(1).lower()
+        issues.append(
+            f"[预校验] 使用了禁止的标签 <{tag}>，"
+            f"该标签在 PPT 中不会被识别，内容将丢失。"
+            f"请用 <div>/<span> + CSS 替代"
+        )
+
+    # 2. 检测网络字体引用
+    if _WEB_FONT_RE.search(html_content):
+        issues.append(
+            "[预校验] 检测到网络字体引用（@font-face 或 Google Fonts），"
+            "容器内无网络访问，字体将加载失败。请使用跨平台安全字体"
+        )
+
+    # 3. 检测 body 尺寸声明是否存在
+    w, h = expected_body_size.split("x")
+    if f"width:{w}px" not in html_content.replace(" ", "") or \
+       f"height:{h}px" not in html_content.replace(" ", ""):
+        # 不作为错误，而是检查 body 尺寸是否完全缺失
+        if "body" in html_content and ("width:" not in html_content or "height:" not in html_content):
+            issues.append(
+                f"[预校验] body 可能缺少固定尺寸声明（期望 {w}x{h}px），"
+                "这会导致幻灯片尺寸异常"
+            )
+
+    return issues
 
 
 async def validate_slide_visual(

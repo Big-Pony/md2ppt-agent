@@ -15,7 +15,7 @@ from jinja2.runtime import StrictUndefined
 from adapters import ModelAdapter
 from llm import LLM, get_json_from_response
 from log import info, warning
-from tools import convert_html_to_pptx, validate_slide_visual
+from tools import convert_html_to_pptx, pre_validate_html, validate_slide_visual
 from typings import Cost, DesignPlan, RoleConfig, SlideOutline, SlideResult
 
 # body 尺寸映射（与 Design.yaml system prompt 及 html2pptx 保持一致）
@@ -255,6 +255,7 @@ class Orchestrator:
     ) -> SlideResult:
         """生成单页幻灯片，包含重试逻辑"""
         html_path = slides_dir / f"slide_{outline.slide_number:02d}.html"
+        body_size = _BODY_SIZE_MAP.get(self.aspect_ratio, "1280x720")
         attempts = 0
         last_error: str | None = None
         screenshot: bytes | None = None
@@ -279,6 +280,25 @@ class Orchestrator:
                     raise ValueError("LLM 返回空内容或非 HTML 内容")
 
                 html_path.write_text(html, encoding="utf-8")
+
+                # 轻量级预校验（避免不必要的 Playwright 调用）
+                pre_issues = pre_validate_html(html, body_size)
+                if pre_issues:
+                    last_error = "; ".join(pre_issues)
+                    screenshot = None
+                    layout_info = None
+                    if self.fix_history:
+                        _fix_history.append({"attempt": attempt, "error": last_error})
+                    warning(f"  第 {outline.slide_number} 页: 预校验失败 (attempt {attempt}): {last_error[:200]}")
+                    if attempt == self.max_retries:
+                        return SlideResult(
+                            slide_number=outline.slide_number,
+                            html_path=str(html_path),
+                            success=False,
+                            attempts=attempts,
+                            error=last_error,
+                        )
+                    continue
 
                 # 第一层：html2pptx 结构验证
                 try:
