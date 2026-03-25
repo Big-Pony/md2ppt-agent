@@ -8,7 +8,9 @@ from openai.types.chat.chat_completion_message_tool_call import (
     Function,
 )
 from openai.types.completion_usage import CompletionUsage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from log import warning as _warn_log
 
 
 class Role(StrEnum):
@@ -87,6 +89,13 @@ class ToolSet(BaseModel):
         return self
 
 
+# 有效版式类型
+VALID_LAYOUT_TYPES = {
+    "cover", "section-divider", "key-points", "two-column", "three-column",
+    "big-number", "table", "timeline", "quote", "image-text", "full-image", "summary",
+}
+
+
 class SlideOutline(BaseModel):
     """单页幻灯片大纲"""
 
@@ -97,6 +106,14 @@ class SlideOutline(BaseModel):
     source_paragraphs: list[str]
     images: list[str] = []
     notes: str = ""
+
+    @field_validator("layout_type")
+    @classmethod
+    def validate_layout_type(cls, v: str) -> str:
+        if v not in VALID_LAYOUT_TYPES:
+            _warn_log(f"无效的 layout_type '{v}'，降级为 'key-points'")
+            return "key-points"
+        return v
 
 
 class DesignPlan(BaseModel):
