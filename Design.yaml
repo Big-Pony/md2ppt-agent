@@ -141,7 +141,7 @@ planning_system:
     - 规划时预估每页的内容量，确保不超出单页承载能力
     - 内容多的话题拆分为多页，而非堆在一页
     - 每页 key_points 建议 ≤ 5 条
-    - source_paragraphs 必须精选核心段落，每页总计 ≤ 300 字（超出时截取最关键的部分，保留原文措辞而非摘要）
+    - source_paragraphs 必须精选核心段落，每页总计 ≤ 400 字（超出时截取最关键的部分，保留原文措辞而非摘要）
     演讲者备注（notes 字段）：
     - 为每页生成简短的演讲者备注（1-3 句话），帮助演讲者理解该页的核心信息和讲解思路
     - 封面页和分隔页可留空
@@ -233,7 +233,7 @@ planning_system:
     - Estimate content volume per slide during planning to avoid exceeding single-slide capacity
     - Split content-heavy topics across multiple slides rather than cramming into one
     - Limit key_points to ≤ 5 per slide
-    - source_paragraphs must contain only essential excerpts, ≤ 300 characters total per slide (when exceeding, keep the most critical parts using original wording, not summaries)
+    - source_paragraphs must contain only essential excerpts, ≤ 400 characters total per slide (when exceeding, keep the most critical parts using original wording, not summaries)
     Speaker notes (notes field):
     - Generate brief speaker notes for each slide (1-3 sentences) to help the presenter understand the core message and talking points
     - Cover and section-divider slides may leave notes empty

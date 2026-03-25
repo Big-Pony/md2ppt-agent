@@ -118,7 +118,7 @@ class SlideOutline(BaseModel):
     @model_validator(mode="after")
     def truncate_source_paragraphs(self) -> "SlideOutline":
         """source_paragraphs 总长度超过 300 字时，从后向前截断。"""
-        max_chars = 300
+        max_chars = 500
         total = sum(len(p) for p in self.source_paragraphs)
         if total <= max_chars:
             return self
