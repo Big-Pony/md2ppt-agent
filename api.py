@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import uuid
 from contextlib import asynccontextmanager
@@ -259,6 +260,14 @@ class TextGenerateRequest(BaseModel):
     fix_history: bool = True
 
 
+_RE_THINK_BLOCK = re.compile(r"<think>[\s\S]*?</think>\s*")
+
+
+def _clean_content(raw: str) -> str:
+    """剥离上游 LLM 可能残留的 <think>...</think> 推理块"""
+    return _RE_THINK_BLOCK.sub("", raw)
+
+
 @app.post("/generate/text/async", response_model=TaskResponse, status_code=202)
 async def generate_text_async(req: TextGenerateRequest):
     _validate_params(req.language, req.aspect_ratio, req.mode, req.concurrency, req.max_retries)
@@ -268,7 +277,7 @@ async def generate_text_async(req: TextGenerateRequest):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     md_path = output_dir / "input.md"
-    md_path.write_text(req.content, encoding="utf-8")
+    md_path.write_text(_clean_content(req.content), encoding="utf-8")
 
     task = TaskState(task_id=task_id, output_dir=str(output_dir))
     _tasks[task_id] = task
@@ -310,7 +319,7 @@ async def generate_text_sync(req: TextGenerateRequest):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     md_path = output_dir / "input.md"
-    md_path.write_text(req.content, encoding="utf-8")
+    md_path.write_text(_clean_content(req.content), encoding="utf-8")
 
     task = TaskState(task_id=task_id, output_dir=str(output_dir))
     _tasks[task_id] = task

@@ -121,6 +121,7 @@ planning_system:
     - 包含数据/指标的内容优先考虑 big-number 或 table
     - 包含流程/步骤的内容优先考虑 timeline
     - 总页数 ≥ 8 页时，建议至少使用 4 种不同版式
+    - image-text / full-image 版式仅在可用图片列表中有对应图片时才可使用；无可用图片时禁止分配这两种版式
 
     配色规则：
     - primary：主色调，用于标题、重点
@@ -213,6 +214,7 @@ planning_system:
     - Content with data/metrics: prefer big-number or table
     - Content with processes/steps: prefer timeline
     - For 8+ slides: aim for at least 4 different layout types
+    - image-text / full-image layouts may ONLY be used when matching images exist in the available images list; if no images are available, these two layout types are forbidden
 
     Color scheme rules:
     - primary: Main color for titles and emphasis
@@ -506,6 +508,8 @@ slide_instruction: |
   {% endfor %}
   {% if slide.images %}
   - 可用图片：{{ slide.images | join(', ') }}
+  {% else %}
+  - 本页无可用图片，禁止使用 <img> 标签（不得编造不存在的图片文件名）。请用 CSS 色块、SVG 图标或文字排版替代图片区域。
   {% endif %}
   {% if slide.notes %}
   - 演讲者备注：{{ slide.notes }}
