@@ -602,7 +602,7 @@ slide_fix_instruction: |
   {{ error }}
 
   {% if fix_history %}
-  历史失败记录（供参考，避免重复相同的修复思路）：
+  历史失败记录（避免重复相同的修复思路）：
   {% for h in fix_history %}
     Attempt {{ h.attempt }}: {{ h.error }}
   {% endfor %}
@@ -612,7 +612,33 @@ slide_fix_instruction: |
   元素坐标快照（可与截图对照，精确定位溢出/裁剪位置）：
   {{ layout_info }}
 
+  快照解读：
+  - [行数:28/21容量] 表示该元素实际渲染了 28 行，但容器只能容纳 21 行，需要削减 7 行的内容量
+  - ⚠️ 纵向裁剪+117px 表示有 117px 的内容被 overflow:hidden 截断了
+  - 优先修复带 ⚠️ 标记的元素，它们是导致问题的根源
   {% endif %}
+
+  <修复策略（按优先级执行，优先使用靠前的策略）>
+  1. 精简文字内容：删除次要要点、合并冗余描述、缩短段落（最有效）
+  2. 降低字号：正文可从 --fs-md 降至 --fs-sm，但不得低于 18px
+  3. 简化版式结构：减少卡片/色块层级，用更紧凑的布局（如 .cols-2 改为纵向列表）
+  4. 缩小间距：减少 padding/gap/margin，但保持基本可读性
+  </修复策略>
+
+  <禁止操作（以下做法会导致验证再次失败或引入新问题）>
+  - 禁止使用 overflow:hidden/auto/scroll 掩盖溢出（检测器会识别裁剪）
+  - 禁止对内容元素使用 position:absolute（会导致重叠）
+  - 禁止使用 height:calc(...) 限制内容区高度
+  - 禁止使用 transform:scale() 缩放整页
+  - 禁止将字号降到 18px 以下
+  - 禁止删除全部内容只留标题（过度精简）
+  </禁止操作>
+
+  本次演示文稿设计 token（修复后必须继续使用这些变量，不要硬编码颜色/字号值）：
+  <style>
+  {{ plan.css_skeleton }}
+  </style>
+
   原始 HTML：
   ```html
   {{ html }}

@@ -420,6 +420,7 @@ class Orchestrator:
             layout_info=layout_info,
             html=html,
             slide=outline,
+            plan=plan,
         )
 
         if screenshot and self._llm_vision.is_multimodal:

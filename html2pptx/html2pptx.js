@@ -1261,12 +1261,11 @@ async function extractSlideData(page) {
               runs[runs.length - 1].options.breakLine = true;
             }
           } else if (allowBlock) {
-            if (isLayoutContainer) return;
             const isBlockLike = computed.display && !computed.display.startsWith('inline') && computed.display !== 'contents';
             const beforeLen = runs.length;
             parseInlineFormatting(node, baseOptions, runs, textTransform, allowBlock);
             const afterLen = runs.length;
-            if (isBlockLike && afterLen > beforeLen && hasFollowingText(node)) {
+            if (isBlockLike && !isLayoutContainer && afterLen > beforeLen && hasFollowingText(node)) {
               runs[runs.length - 1].options.breakLine = true;
             }
           }
