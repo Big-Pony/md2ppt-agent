@@ -1667,22 +1667,15 @@ async function extractSlideData(page) {
     document.querySelectorAll('*').forEach((el) => {
       if (processed.has(el)) return;
 
-      // Validate text elements don't have backgrounds, borders, or shadows
+      // Text elements with backgrounds, borders, or shadows: styles won't transfer to PPT
+      // but we still extract the text content (losing text is worse than losing decoration)
       if (textTags.includes(el.tagName)) {
         const computed = window.getComputedStyle(el);
-        const hasBg = computed.backgroundColor && computed.backgroundColor !== 'rgba(0, 0, 0, 0)';
         const hasBgImage = computed.backgroundImage && computed.backgroundImage !== 'none';
-        const hasBorder = (computed.borderWidth && parseFloat(computed.borderWidth) > 0) ||
-          (computed.borderTopWidth && parseFloat(computed.borderTopWidth) > 0) ||
-          (computed.borderRightWidth && parseFloat(computed.borderRightWidth) > 0) ||
-          (computed.borderBottomWidth && parseFloat(computed.borderBottomWidth) > 0) ||
-          (computed.borderLeftWidth && parseFloat(computed.borderLeftWidth) > 0);
-        const hasShadow = computed.boxShadow && computed.boxShadow !== 'none';
-
-        if (hasBg || hasBgImage || hasBorder || hasShadow) {
+        if (hasBgImage) {
           errors.push(
-            `Text element <${el.tagName.toLowerCase()}> has ${hasBg || hasBgImage ? 'background' : hasBorder ? 'border' : 'shadow'}. ` +
-            'Backgrounds, borders, and shadows are only supported on <div> elements, not text elements.'
+            `Text element <${el.tagName.toLowerCase()}> has background-image which is not supported. ` +
+            'Background images are only supported on <div> elements.'
           );
           return;
         }
@@ -1797,7 +1790,7 @@ async function extractSlideData(page) {
         }
       }
 
-      if (el.tagName === 'SVG') {
+      if (el.tagName === 'SVG' || el.tagName === 'svg') {
         const rect = el.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
           const serializer = new XMLSerializer();
@@ -2012,6 +2005,23 @@ async function extractSlideData(page) {
         const computed = window.getComputedStyle(el);
         const hasBg = computed.backgroundColor && computed.backgroundColor !== 'rgba(0, 0, 0, 0)';
 
+        // Check for bare text nodes in container elements
+        // If the container ONLY has text (no child elements), treat it as a text element
+        const hasChildElements = Array.from(el.children).some((child) =>
+          child.nodeType === Node.ELEMENT_NODE &&
+          !(_cn(child).includes('__pseudo_before__') || _cn(child).includes('__pseudo_after__'))
+        );
+        const bareText = el.textContent ? el.textContent.trim() : '';
+        if (!hasChildElements && bareText) {
+          // Text-only container (e.g. <div class="big-number">01</div>) — extract as text
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const textElement = buildInlineTextElement(el, rect, computed);
+            if (textElement) elements.push(textElement);
+            markProcessed(el);
+            return;
+          }
+        }
         for (const node of el.childNodes) {
           if (node.nodeType === Node.TEXT_NODE) {
             const text = node.textContent.trim();
