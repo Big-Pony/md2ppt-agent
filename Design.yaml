@@ -123,6 +123,11 @@ planning_system:
     - 总页数 ≥ 8 页时，建议至少使用 4 种不同版式
     - image-text / full-image 版式仅在可用图片列表中有对应图片时才可使用；无可用图片时禁止分配这两种版式
 
+    Mermaid 图表规则：
+    - 文稿中的 mermaid 代码块会以"可用 Mermaid 图表"列表形式提供，请将其分配到最相关的幻灯片（填入 mermaid_diagrams 字段）
+    - 你也可以为适合图表表达的内容（流程、关系、时序、状态等）自行创建 mermaid 图表，同样填入 mermaid_diagrams 字段
+    - 含 mermaid 图表的页面建议使用 two-column 或 image-text 版式，图表与文字说明并排
+
     配色规则：
     - primary：主色调，用于标题、重点
     - secondary：辅助色，用于副标题、装饰
@@ -180,6 +185,7 @@ planning_system:
           "key_points": ["要点1", "要点2"],
           "source_paragraphs": ["来源段落摘录"],
           "images": ["图片文件名（如有）"],
+          "mermaid_diagrams": ["mermaid_1（如有可用图表则填 ID，否则留空数组）"],
           "notes": "备注"
         }
       ]
@@ -215,6 +221,11 @@ planning_system:
     - Content with processes/steps: prefer timeline
     - For 8+ slides: aim for at least 4 different layout types
     - image-text / full-image layouts may ONLY be used when matching images exist in the available images list; if no images are available, these two layout types are forbidden
+
+    Mermaid diagram rules:
+    - Mermaid code blocks from the manuscript are provided as "Available Mermaid Diagrams"; assign them to the most relevant slides (fill mermaid_diagrams field)
+    - You may also create new mermaid diagrams for content suited to visual representation (flowcharts, relationships, sequences, states, etc.), filling mermaid_diagrams field
+    - Slides with mermaid diagrams should preferably use two-column or image-text layout, with diagram and text side by side
 
     Color scheme rules:
     - primary: Main color for titles and emphasis
@@ -273,6 +284,7 @@ planning_system:
           "key_points": ["point 1", "point 2"],
           "source_paragraphs": ["source paragraph excerpt"],
           "images": ["image filename if any"],
+          "mermaid_diagrams": ["mermaid_1 (fill with IDs if available diagrams exist, otherwise empty array)"],
           "notes": "notes"
         }
       ]
@@ -290,6 +302,16 @@ planning_instruction: |
 
   可用图片列表：
   {{ image_list }}
+  {% if mermaid_blocks %}
+
+  可用 Mermaid 图表：
+  {% for m in mermaid_blocks %}
+  - {{ m.id }}（{{ m.context }}）：
+    ```mermaid
+    {{ m.code }}
+    ```
+  {% endfor %}
+  {% endif %}
 
   文稿内容：
   {{ markdown_content }}
@@ -320,6 +342,14 @@ slide_system:
        - 脚注、来源注释等辅助文字必须作为普通流元素排在主内容之后，不得绝对定位到底部
     5. 直接输出完整 HTML，不要任何解释文字
     </html2pptx 约束规则>
+
+    <mermaid 使用规则>
+    - 使用方式：将 mermaid 代码放入 <div class="mermaid">mermaid代码</div> 中
+    - 系统会自动将 mermaid 代码渲染为 SVG 图片，无需手动处理
+    - mermaid 图表使用默认主题即可，不要在 mermaid 代码中硬编码颜色
+    - 适用场景：flowchart、classDiagram、sequenceDiagram、stateDiagram、erDiagram、gantt 等
+    - mermaid 图表建议控制节点数 ≤ 12，避免渲染后过于密集
+    </mermaid 使用规则>
 
     <设计原则>
     内容密度控制（违反会导致内容溢出或阅读体验差）：
@@ -412,6 +442,14 @@ slide_system:
        - Footnotes, source annotations, and supplementary text must be placed as normal flow elements after the main content, never absolutely positioned to the bottom
     5. Output complete HTML directly, no explanatory text
     </html2pptx constraints>
+
+    <mermaid usage rules>
+    - Usage: place mermaid code inside <div class="mermaid">mermaid code</div>
+    - The system will automatically render mermaid code into SVG images
+    - Use the default mermaid theme; do not hardcode colors in mermaid code
+    - Applicable: flowchart, classDiagram, sequenceDiagram, stateDiagram, erDiagram, gantt, etc.
+    - Keep mermaid diagrams to ≤ 12 nodes to avoid overcrowding after rendering
+    </mermaid usage rules>
 
     <design principles>
     Content density control (violations cause overflow or poor readability):
@@ -511,6 +549,19 @@ slide_instruction: |
   {% else %}
   - 本页无可用图片，禁止使用 <img> 标签（不得编造不存在的图片文件名）。请用 CSS 色块、SVG 图标或文字排版替代图片区域。
   {% endif %}
+  {% if slide.mermaid_diagrams %}
+  - 可用 Mermaid 图表（请用 <div class="mermaid">代码</div> 嵌入，系统会自动渲染为 SVG 图片）：
+  {% for mid in slide.mermaid_diagrams %}
+    {% if mid in mermaid_map %}
+    {{ mid }}:
+    ```
+    {{ mermaid_map[mid] }}
+    ```
+    {% endif %}
+  {% endfor %}
+  {% else %}
+  - 如果内容适合用图表表达（流程、关系、时序等），可使用 <div class="mermaid">mermaid代码</div>，系统会自动渲染。
+  {% endif %}
   {% if slide.notes %}
   - 演讲者备注：{{ slide.notes }}
     请将备注内容放入 <div class="speaker-notes" style="display:none">备注内容</div>，置于 </body> 之前。
@@ -543,3 +594,30 @@ slide_instruction: |
   {% endif %}
 
   请直接输出完整的 HTML 文件内容。
+
+slide_fix_instruction: |
+  你之前生成的幻灯片 HTML 存在布局问题，请修复后重新输出完整 HTML。
+
+  检测到的问题：
+  {{ error }}
+
+  {% if fix_history %}
+  历史失败记录（供参考，避免重复相同的修复思路）：
+  {% for h in fix_history %}
+    Attempt {{ h.attempt }}: {{ h.error }}
+  {% endfor %}
+
+  {% endif %}
+  {% if layout_info %}
+  元素坐标快照（可与截图对照，精确定位溢出/裁剪位置）：
+  {{ layout_info }}
+
+  {% endif %}
+  原始 HTML：
+  ```html
+  {{ html }}
+  ```
+
+  页面大纲：标题「{{ slide.title }}」，版式「{{ slide.layout_type }}」
+
+  请直接输出修复后的完整 HTML，不要任何解释。

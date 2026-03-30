@@ -834,6 +834,13 @@ async function extractSlideData(page) {
     const PT_PER_PX = 0.75;
     const PX_PER_IN = 96;
 
+    // SVG 元素的 className 是 SVGAnimatedString 而非 string，
+    // 需要统一转为字符串以避免 .includes() 报错
+    const _cn = (el) => {
+      if (!el.className) return '';
+      return typeof el.className === 'string' ? el.className : (el.className.baseVal || '');
+    };
+
     // Fonts that are single-weight and should not have bold applied
     // (applying bold causes PowerPoint to use faux bold which makes text wider)
     const SINGLE_WEIGHT_FONTS = ['impact'];
@@ -891,8 +898,7 @@ async function extractSlideData(page) {
       if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
       const text = (el.textContent || '').trim();
       if (!text || !BULLET_CHAR_REGEX.test(text[0])) return false;
-      const className = typeof el.className === 'string' ? el.className : '';
-      if (className.includes('bullet')) return true;
+      if (_cn(el).includes('bullet')) return true;
       const computed = computedStyle || window.getComputedStyle(el);
       return computed.position === 'absolute';
     };
@@ -1205,8 +1211,8 @@ async function extractSlideData(page) {
           const display = computed.display;
           // Never add line breaks for materialized pseudo-elements
           const isPseudoElement = node.className && (
-            node.className.includes('__pseudo_before__') ||
-            node.className.includes('__pseudo_after__')
+            _cn(node).includes('__pseudo_before__') ||
+            _cn(node).includes('__pseudo_after__')
           );
           const allowInlineBreak = allowBlock
             && display
@@ -1683,7 +1689,7 @@ async function extractSlideData(page) {
         }
       }
 
-      if (el.className && el.className.includes('placeholder') && el.tagName !== 'TABLE') {
+      if (el.className && _cn(el).includes('placeholder') && el.tagName !== 'TABLE') {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) {
           errors.push(
@@ -2197,9 +2203,9 @@ async function extractSlideData(page) {
         const firstLiStyle = firstLiForCheck ? window.getComputedStyle(firstLiForCheck) : null;
         const listStyleForCheck = firstLiStyle ? (firstLiStyle.listStyleType || ulComputed.listStyleType) : ulComputed.listStyleType;
         const isChecklistClass = el.className && (
-          el.className.includes('checklist') ||
-          el.className.includes('check-list') ||
-          el.className.includes('task-list')
+          _cn(el).includes('checklist') ||
+          _cn(el).includes('check-list') ||
+          _cn(el).includes('task-list')
         );
         const isStyledList = listStyleForCheck === 'none' || isChecklistClass;
 
@@ -2227,8 +2233,8 @@ async function extractSlideData(page) {
           const inlineElements = li.querySelectorAll('strong, span, b, i, em');
           return Array.from(inlineElements).some((el) => {
             if (el.className && (
-              el.className.includes('__pseudo_before__') ||
-              el.className.includes('__pseudo_after__')
+              _cn(el).includes('__pseudo_before__') ||
+              _cn(el).includes('__pseudo_after__')
             )) return false;
             const computed = window.getComputedStyle(el);
             if (isBulletMarker(el, computed)) return false;
@@ -2577,8 +2583,8 @@ async function extractSlideData(page) {
       if (INLINE_TEXT_TAGS.has(el.tagName) && el.tagName !== 'BR') {
         const computed = window.getComputedStyle(el);
         const isPseudoElement = el.className && (
-          el.className.includes('__pseudo_before__') ||
-          el.className.includes('__pseudo_after__')
+          _cn(el).includes('__pseudo_before__') ||
+          _cn(el).includes('__pseudo_after__')
         );
 
         // Handle pseudo-elements with visual styles (background, border, shadow, border-radius)
@@ -2826,8 +2832,8 @@ async function extractSlideData(page) {
         const inlineElements = el.querySelectorAll('strong, span, b, i, em');
         const hasBlockInline = Array.from(inlineElements).some((child) => {
           if (child.className && (
-            child.className.includes('__pseudo_before__') ||
-            child.className.includes('__pseudo_after__')
+            _cn(child).includes('__pseudo_before__') ||
+            _cn(child).includes('__pseudo_after__')
           )) return false;
           const computed = window.getComputedStyle(child);
           if (isBulletMarker(child, computed)) return false;

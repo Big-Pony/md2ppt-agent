@@ -15,7 +15,7 @@ from jinja2.runtime import StrictUndefined
 from adapters import ModelAdapter
 from llm import LLM, get_json_from_response
 from log import info, warning
-from tools import convert_html_to_pptx, pre_validate_html, validate_slide_visual
+from tools import convert_html_to_pptx, pre_validate_html, render_mermaid_in_html, validate_slide_visual
 from typings import Cost, DesignPlan, RoleConfig, SlideOutline, SlideResult
 
 # body 尺寸映射（与 Design.yaml system prompt 及 html2pptx 保持一致）
@@ -95,6 +95,7 @@ class Orchestrator:
         self._adapter_vision = adapter_vision or adapter
         self.cost = Cost()
         self._playwright = None  # 生命周期由 generate_all 管理
+        self._mermaid_map: dict[str, str] = {}  # mermaid_id → code
 
         # 加载 Design.yaml
         config_path = Path(config_file) if config_file else Path(__file__).parent / "Design.yaml"
@@ -120,6 +121,9 @@ class Orchestrator:
         self._slide_instruction_tpl = Template(
             self.role_config.slide_instruction or "", undefined=StrictUndefined
         )
+        self._slide_fix_instruction_tpl = Template(
+            self.role_config.slide_fix_instruction or "", undefined=StrictUndefined
+        )
 
     async def run(self, markdown_file: str, prompt: str) -> str:
         """主入口：规划 → 并行生成 → 返回 slides 目录路径"""
@@ -129,10 +133,15 @@ class Orchestrator:
         image_list = self._discover_images(markdown_content)
         info(f"[Orchestrator] 发现图片: {image_list or '无'}")
 
+        mermaid_blocks = self._extract_mermaid_blocks(markdown_content)
+        self._mermaid_map = {m["id"]: m["code"] for m in mermaid_blocks}
+        if mermaid_blocks:
+            info(f"[Orchestrator] 发现 Mermaid 图表: {len(mermaid_blocks)} 个")
+
         # Phase 1: 规划
         info("[Orchestrator] Phase 1: 开始规划...")
         info(f"[Orchestrator] 文本模型: {self._llm_text.model_name}  视觉模型: {self._llm_vision.model_name}")
-        plan = await self.plan(markdown_content, image_list, prompt)
+        plan = await self.plan(markdown_content, image_list, prompt, mermaid_blocks)
         info(f"[Orchestrator] 规划完成: {len(plan.slides)} 页幻灯片，主题: {plan.theme}")
 
         # Phase 2: 并行生成（并发数动态取页数与上限的最小值）
@@ -154,7 +163,8 @@ class Orchestrator:
         return str(slides_dir)
 
     async def plan(
-        self, markdown_content: str, image_list: str, prompt: str
+        self, markdown_content: str, image_list: str, prompt: str,
+        mermaid_blocks: list[dict] | None = None,
     ) -> DesignPlan:
         """Phase 1: 调用 LLM 生成设计方案"""
         user_prompt = self._planning_instruction_tpl.render(
@@ -162,6 +172,7 @@ class Orchestrator:
             image_list=image_list,
             prompt=prompt,
             aspect_ratio=self.aspect_ratio,
+            mermaid_blocks=mermaid_blocks or [],
         )
         messages = self._adapter_text.build_plan_messages(self._planning_system, user_prompt)
 
@@ -281,6 +292,10 @@ class Orchestrator:
 
                 html_path.write_text(html, encoding="utf-8")
 
+                # Mermaid 渲染：将 <div class="mermaid"> 块转为内联 SVG
+                if await render_mermaid_in_html(html_path, browser):
+                    html = html_path.read_text(encoding="utf-8")
+
                 # 轻量级预校验（避免不必要的 Playwright 调用）
                 pre_issues = pre_validate_html(html, body_size)
                 if pre_issues:
@@ -375,7 +390,9 @@ class Orchestrator:
         """首次调用 LLM 生成单页 HTML"""
         body_size = _BODY_SIZE_MAP.get(self.aspect_ratio, "1280x720")
         system_prompt = self._slide_system_tpl.render(body_size=body_size)
-        user_prompt = self._slide_instruction_tpl.render(slide=outline, plan=plan)
+        user_prompt = self._slide_instruction_tpl.render(
+            slide=outline, plan=plan, mermaid_map=self._mermaid_map,
+        )
         messages = self._adapter_text.build_slide_messages(system_prompt, user_prompt)
 
         response = await self._llm_text.run(messages)
@@ -397,23 +414,12 @@ class Orchestrator:
         body_size = _BODY_SIZE_MAP.get(self.aspect_ratio, "1280x720")
         system_prompt = self._slide_system_tpl.render(body_size=body_size)
 
-        fix_text = (
-            f"你之前生成的幻灯片 HTML 存在布局问题，请修复后重新输出完整 HTML。\n\n"
-            f"检测到的问题：\n{error}\n\n"
-        )
-        if fix_history:
-            history_lines = "\n".join(
-                f"  Attempt {h['attempt']}: {h['error']}" for h in fix_history
-            )
-            fix_text += (
-                f"历史失败记录（供参考，避免重复相同的修复思路）：\n{history_lines}\n\n"
-            )
-        if layout_info:
-            fix_text += f"元素坐标快照（可与截图对照，精确定位溢出/裁剪位置）：\n{layout_info}\n\n"
-        fix_text += (
-            f"原始 HTML：\n```html\n{html}\n```\n\n"
-            f"页面大纲：标题「{outline.title}」，版式「{outline.layout_type}」\n\n"
-            f"请直接输出修复后的完整 HTML，不要任何解释。"
+        fix_text = self._slide_fix_instruction_tpl.render(
+            error=error,
+            fix_history=fix_history,
+            layout_info=layout_info,
+            html=html,
+            slide=outline,
         )
 
         if screenshot and self._llm_vision.is_multimodal:
@@ -438,6 +444,26 @@ class Orchestrator:
                 self.cost += response.usage
             raw = response.choices[0].message.content or ""
             return self._adapter_text.extract_html(raw)
+
+    @staticmethod
+    def _extract_mermaid_blocks(markdown_content: str) -> list[dict]:
+        """从 Markdown 中提取 ```mermaid 代码块。
+
+        返回 [{"id": "mermaid_1", "code": "...", "context": "..."}]
+        """
+        pattern = re.compile(r"```mermaid\s*\n(.*?)```", re.DOTALL)
+        blocks: list[dict] = []
+        lines = markdown_content.split("\n")
+        for i, match in enumerate(pattern.finditer(markdown_content), start=1):
+            code = match.group(1).strip()
+            # 提取代码块前后各 2 行作为上下文
+            start_line = markdown_content[:match.start()].count("\n")
+            ctx_start = max(0, start_line - 2)
+            ctx_end = min(len(lines), start_line + 1)
+            context_lines = [l.strip() for l in lines[ctx_start:ctx_end] if l.strip() and not l.strip().startswith("```")]
+            context = " ".join(context_lines)[:80] or f"mermaid 图表 {i}"
+            blocks.append({"id": f"mermaid_{i}", "code": code, "context": context})
+        return blocks
 
     def _discover_images(self, markdown_content: str) -> str:
         """扫描 workspace 中的图片文件，返回列表字符串"""

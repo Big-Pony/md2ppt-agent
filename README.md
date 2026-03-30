@@ -52,9 +52,9 @@ my-slides/
 ```bash
 # parallel 模式（推荐）
 python3 main.py \
-  -i ./my-slides/讲义.md \
-  -o ./output \
-  --prompt "请根据文稿内容制作幻灯片，只需要制作第一章的内容"
+  -i ./input-demo/讲义.md \
+  -o ./output/test_033001 \
+  --prompt "请根据文稿内容制作幻灯片"
 
 # react 模式（原 ReAct 循环）
 python3 main.py \

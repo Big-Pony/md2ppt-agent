@@ -105,6 +105,7 @@ class SlideOutline(BaseModel):
     key_points: list[str]
     source_paragraphs: list[str]
     images: list[str] = []
+    mermaid_diagrams: list[str] = []  # 分配的 mermaid 代码块 ID，如 ["mermaid_1"]
     notes: str = ""
 
     @field_validator("layout_type")
@@ -170,6 +171,7 @@ class RoleConfig(BaseModel):
     planning_instruction: str | None = None
     slide_system: dict[str, str] | None = None
     slide_instruction: str | None = None
+    slide_fix_instruction: str | None = None
 
 
 class Cost(BaseModel):

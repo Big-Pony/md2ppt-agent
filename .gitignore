@@ -20,3 +20,4 @@ pnpm-lock.yaml
 CLAUDE.md
 deploy.sh
 debug*
+*test*

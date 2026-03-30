@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from log import debug
+from log import debug, warning, info
 
 # ============ Node.js 依赖检测 ============
 _REQUIRED_PACKAGES = ("fast-glob", "minimist", "pptxgenjs")
@@ -384,6 +384,132 @@ async def validate_slide_visual(
 
 
 
+
+
+# ============ Mermaid 渲染 ============
+
+# mermaid.js 本地路径候选
+_MERMAID_JS_CANDIDATES = [
+    _SCRIPT_DIR / "node_modules" / "mermaid" / "dist" / "mermaid.min.js",
+]
+
+_MERMAID_DIV_RE = re.compile(
+    r'<div\s+class="mermaid"[^>]*>(.*?)</div>',
+    re.DOTALL,
+)
+
+
+def _find_mermaid_js() -> Path | None:
+    """查找本地 mermaid.min.js 文件。"""
+    # 先检查已知候选路径
+    for p in _MERMAID_JS_CANDIDATES:
+        if p.exists():
+            return p
+    # 兜底：递归搜索 node_modules 中的 mermaid.min.js
+    for p in (_SCRIPT_DIR / "node_modules").rglob("mermaid.min.js"):
+        return p
+    return None
+
+
+async def render_mermaid_in_html(html_path: Path, browser=None) -> bool:
+    """扫描 HTML 中的 <div class="mermaid"> 块，渲染为 PNG 图片并替换为 <img> 标签。
+
+    返回 True 表示有 mermaid 块被渲染，False 表示无需处理。
+    """
+    html = html_path.read_text(encoding="utf-8")
+    matches = list(_MERMAID_DIV_RE.finditer(html))
+    if not matches:
+        return False
+
+    mermaid_js_path = _find_mermaid_js()
+    if mermaid_js_path is None:
+        warning("[Mermaid] mermaid.min.js 未找到，跳过渲染。请运行: cd html2pptx && pnpm install")
+        return False
+
+    mermaid_js_content = mermaid_js_path.read_text(encoding="utf-8")
+    codes = [m.group(1).strip() for m in matches]
+
+    # 构造临时 HTML 页面（白色背景，每个图表独立 div）
+    divs = "\n".join(
+        f'<div id="mermaid-block-{i}" class="mermaid" style="display:inline-block;">{code}</div><br>'
+        for i, code in enumerate(codes)
+    )
+    render_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"></head>
+<body style="background:white;padding:20px;">
+{divs}
+<script>{mermaid_js_content}</script>
+<script>
+mermaid.initialize({{ startOnLoad: false, theme: 'default', securityLevel: 'loose' }});
+mermaid.run().then(() => {{ window.__mermaid_done = true; }}).catch(e => {{
+    console.error('mermaid error:', e);
+    window.__mermaid_done = true;
+    window.__mermaid_error = e.message || String(e);
+}});
+</script>
+</body></html>"""
+
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        warning("[Mermaid] Playwright 未安装，跳过 mermaid 渲染")
+        return False
+
+    # PNG 输出目录与 HTML 同级
+    output_dir = html_path.parent
+    slide_stem = html_path.stem  # e.g. "slide_03"
+
+    async def _run(br):
+        page = await br.new_page(viewport={"width": 1280, "height": 2000})
+        try:
+            await page.set_content(render_html, wait_until="load", timeout=15000)
+            await page.wait_for_function("window.__mermaid_done === true", timeout=15000)
+
+            error = await page.evaluate("window.__mermaid_error || null")
+            if error:
+                warning(f"[Mermaid] 渲染错误: {error}")
+                return False
+
+            # 逐个截图为 PNG
+            png_paths: list[str | None] = []
+            for i in range(len(codes)):
+                container = await page.query_selector(f"#mermaid-block-{i} svg")
+                if container is None:
+                    container = await page.query_selector(f"#mermaid-block-{i}")
+                if container:
+                    png_name = f"{slide_stem}_mermaid_{i}.png"
+                    png_path = output_dir / png_name
+                    await container.screenshot(path=str(png_path), omit_background=True)
+                    png_paths.append(png_name)
+                else:
+                    png_paths.append(None)
+
+            # 替换原始 HTML 中的 mermaid div 为 <img>
+            result_html = html
+            for match, png_name in zip(reversed(matches), reversed(png_paths)):
+                if png_name:
+                    replacement = (
+                        f'<img src="{png_name}" '
+                        f'style="max-width:100%;max-height:100%;object-fit:contain;" />'
+                    )
+                    result_html = result_html[:match.start()] + replacement + result_html[match.end():]
+
+            html_path.write_text(result_html, encoding="utf-8")
+            rendered_count = sum(1 for p in png_paths if p)
+            info(f"[Mermaid] 渲染完成: {rendered_count}/{len(codes)} 个图表 → PNG")
+            return rendered_count > 0
+        finally:
+            await page.close()
+
+    if browser is not None:
+        return await _run(browser)
+
+    async with async_playwright() as p:
+        br = await p.chromium.launch()
+        try:
+            return await _run(br)
+        finally:
+            await br.close()
 
 
 def read_file(path: str, offset: int = 0, limit: int = 2000) -> str:
