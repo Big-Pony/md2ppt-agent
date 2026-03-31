@@ -16,7 +16,7 @@ from adapters import ModelAdapter
 from llm import LLM, get_json_from_response
 from log import info, warning
 from tools import convert_html_to_pptx, pre_validate_html, render_mermaid_in_html, validate_slide_visual
-from typings import Cost, DesignPlan, RoleConfig, SlideOutline, SlideResult
+from typings import Cost, DesignPlan, DiagnosisReport, RoleConfig, SlideOutline, SlideResult
 
 # body 尺寸映射（与 Design.yaml system prompt 及 html2pptx 保持一致）
 _BODY_SIZE_MAP = {
@@ -452,6 +452,42 @@ class Orchestrator:
                 self.cost += response.usage
             raw = response.choices[0].message.content or ""
             return self._adapter_text.extract_html(raw)
+
+    async def _call_llm_for_diagnose(
+        self,
+        screenshot: bytes,
+        layout_info: str | None,
+        error: str,
+    ) -> DiagnosisReport | None:
+        """调用 VL 模型诊断视觉问题，返回结构化报告。解析失败返回 None（触发降级）。"""
+        import base64
+
+        diagnose_text = self._slide_diagnose_instruction_tpl.render(
+            error=error,
+            layout_info=layout_info,
+        )
+
+        b64 = base64.b64encode(screenshot).decode()
+        user_content = [
+            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
+            {"type": "text", "text": diagnose_text},
+        ]
+        messages = [
+            {"role": "system", "content": "你是一位幻灯片布局质量检查员，请以 JSON 格式输出诊断报告。"},
+            {"role": "user", "content": user_content},
+        ]
+
+        try:
+            response = await self._llm_diagnose.run(messages)
+            if response.usage is not None:
+                self.cost += response.usage
+            raw = response.choices[0].message.content or ""
+            raw = self._adapter_diagnose.clean_response(raw)
+            data = get_json_from_response(raw)
+            return DiagnosisReport.model_validate(data)
+        except Exception as e:
+            warning(f"[Orchestrator] 诊断模型解析失败，降级处理: {e}")
+            return None
 
     @staticmethod
     def _extract_mermaid_blocks(markdown_content: str) -> list[dict]:
