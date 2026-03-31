@@ -21,3 +21,5 @@ CLAUDE.md
 deploy.sh
 debug*
 *test*
+browsers/
+.claude
