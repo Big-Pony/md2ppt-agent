@@ -287,11 +287,13 @@ class Orchestrator:
                 if attempt == 1:
                     html = await self._call_llm_for_slide(plan, outline)
                 else:
-                    html = await self._call_llm_for_slide_fix(
-                        plan, outline, html, last_error, screenshot, layout_info,
+                    # 三级降级修复路由
+                    html = await self._route_fix(
+                        plan, outline, html, last_error,
+                        screenshot, layout_info,
                         _fix_history if self.fix_history else None,
                     )
-                    screenshot = None  # 已使用，重置
+                    screenshot = None
                     layout_info = None
 
                 if not html or "<" not in html:
@@ -475,6 +477,46 @@ class Orchestrator:
             self.cost += response.usage
         raw = response.choices[0].message.content or ""
         return self._adapter_text.extract_html(raw)
+
+    async def _route_fix(
+        self,
+        plan: DesignPlan,
+        outline: SlideOutline,
+        html: str,
+        error: str,
+        screenshot: bytes | None,
+        layout_info: str | None,
+        fix_history: list[dict] | None,
+    ) -> str:
+        """三级降级修复路由"""
+        # Level 1: 双模型 — VL 诊断 + 文本修复
+        if screenshot and self._llm_diagnose:
+            report = await self._call_llm_for_diagnose(screenshot, layout_info, error)
+            if report is not None:
+                diagnosis_str = report.model_dump_json(indent=2)
+                return await self._call_llm_for_slide_fix(
+                    plan, outline, html,
+                    diagnosis_report=diagnosis_str,
+                    fix_history=fix_history,
+                )
+            # 诊断失败，降级到 Level 2
+            warning("[Orchestrator] 诊断模型返回 None，降级到 Level 2")
+
+        # Level 2: 传统视觉模型一步修复
+        if screenshot and self._llm_vision.is_multimodal:
+            return await self._call_llm_for_slide_fix_legacy(
+                plan, outline, html, error,
+                screenshot=screenshot,
+                layout_info=layout_info,
+                fix_history=fix_history,
+            )
+
+        # Level 3: 纯文本修复（无截图时）
+        return await self._call_llm_for_slide_fix(
+            plan, outline, html,
+            diagnosis_report=error,
+            fix_history=fix_history,
+        )
 
     async def _call_llm_for_diagnose(
         self,
