@@ -147,7 +147,8 @@ class Orchestrator:
 
         # Phase 1: 规划
         info("[Orchestrator] Phase 1: 开始规划...")
-        info(f"[Orchestrator] 文本模型: {self._llm_text.model_name}  视觉模型: {self._llm_vision.model_name}")
+        diagnose_info = f"  诊断模型: {self._llm_diagnose.model_name}" if self._llm_diagnose else ""
+        info(f"[Orchestrator] 文本模型: {self._llm_text.model_name}  视觉模型: {self._llm_vision.model_name}{diagnose_info}")
         plan = await self.plan(markdown_content, image_list, prompt, mermaid_blocks)
         info(f"[Orchestrator] 规划完成: {len(plan.slides)} 页幻灯片，主题: {plan.theme}")
 
