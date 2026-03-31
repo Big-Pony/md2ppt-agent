@@ -409,22 +409,21 @@ class Orchestrator:
         raw = response.choices[0].message.content or ""
         return self._adapter_text.extract_html(raw)
 
-    async def _call_llm_for_slide_fix(
+    async def _call_llm_for_slide_fix_legacy(
         self, plan: DesignPlan, outline: SlideOutline, html: str, error: str,
         screenshot: bytes | None = None,
         layout_info: str | None = None,
         fix_history: list[dict] | None = None,
     ) -> str:
-        """修复验证失败的 HTML，可附带 Playwright 截图、元素坐标快照和历史失败记录供视觉分析"""
+        """[Legacy] 修复验证失败的 HTML，可附带截图供视觉模型一步完成诊断+修复"""
         import base64
 
         body_size = _BODY_SIZE_MAP.get(self.aspect_ratio, "1280x720")
         system_prompt = self._slide_system_tpl.render(body_size=body_size)
 
         fix_text = self._slide_fix_instruction_tpl.render(
-            error=error,
+            diagnosis_report=error + ("\n\n元素坐标快照：\n" + layout_info if layout_info else ""),
             fix_history=fix_history,
-            layout_info=layout_info,
             html=html,
             slide=outline,
             plan=plan,
@@ -452,6 +451,30 @@ class Orchestrator:
                 self.cost += response.usage
             raw = response.choices[0].message.content or ""
             return self._adapter_text.extract_html(raw)
+
+    async def _call_llm_for_slide_fix(
+        self, plan: DesignPlan, outline: SlideOutline, html: str,
+        diagnosis_report: str,
+        fix_history: list[dict] | None = None,
+    ) -> str:
+        """根据诊断报告修复 HTML（纯文本模型，不传截图）"""
+        body_size = _BODY_SIZE_MAP.get(self.aspect_ratio, "1280x720")
+        system_prompt = self._slide_system_tpl.render(body_size=body_size)
+
+        fix_text = self._slide_fix_instruction_tpl.render(
+            diagnosis_report=diagnosis_report,
+            fix_history=fix_history,
+            html=html,
+            slide=outline,
+            plan=plan,
+        )
+
+        messages = self._adapter_text.build_slide_messages(system_prompt, fix_text)
+        response = await self._llm_text.run(messages)
+        if response.usage is not None:
+            self.cost += response.usage
+        raw = response.choices[0].message.content or ""
+        return self._adapter_text.extract_html(raw)
 
     async def _call_llm_for_diagnose(
         self,
