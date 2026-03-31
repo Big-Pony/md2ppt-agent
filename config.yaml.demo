@@ -12,7 +12,7 @@ context_folding: true
 max_context_folds: 5
 thinking: false          # 是否开启模型思考（reasoning）功能，开启后 token 消耗增加
 
-# 纯文本模型（规划 + 首次生成 + 无截图修复）
+# 纯文本模型（规划 + 首次生成）
 # base_url / api_key 不填则继承主模型
 # deepseek效果较差
 # text_model:
@@ -26,7 +26,14 @@ thinking: false          # 是否开启模型思考（reasoning）功能，开�
 #   adapter: kimi
 #   model: "kimi-k2.5"
 
-# 诊断模型（视觉校验失败时，用 VL 模型分析截图输出诊断报告，修复交给 text_model）
+# 修复模型（修复环节专用，不配置则使用 text_model）
+# fix_model:
+#   adapter: openai
+#   base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+#   model: "qwen3.5-flash"
+#   api_key: "sk-xxx"
+
+# 诊断模型（视觉校验失败时，用 VL 模型分析截图输出诊断报告，修复交给 fix_model）
 # 不配置则降级到 vision_model 一步修复，再降级到纯文本修复
 # diagnose_model:
 #   adapter: openai

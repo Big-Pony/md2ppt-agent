@@ -80,6 +80,8 @@ class Orchestrator:
         adapter_vision: ModelAdapter | None = None,
         llm_diagnose: LLM | None = None,
         adapter_diagnose: ModelAdapter | None = None,
+        llm_fix: LLM | None = None,
+        adapter_fix: ModelAdapter | None = None,
         config_file: str | None = None,
     ):
         self.llm = llm
@@ -97,6 +99,8 @@ class Orchestrator:
         self._adapter_vision = adapter_vision or adapter
         self._llm_diagnose = llm_diagnose
         self._adapter_diagnose = adapter_diagnose
+        self._llm_fix = llm_fix or self._llm_text
+        self._adapter_fix = adapter_fix or self._adapter_text
         self.cost = Cost()
         self._playwright = None  # 生命周期由 generate_all 管理
         self._mermaid_map: dict[str, str] = {}  # mermaid_id → code
@@ -147,8 +151,14 @@ class Orchestrator:
 
         # Phase 1: 规划
         info("[Orchestrator] Phase 1: 开始规划...")
-        diagnose_info = f"  诊断模型: {self._llm_diagnose.model_name}" if self._llm_diagnose else ""
-        info(f"[Orchestrator] 文本模型: {self._llm_text.model_name}  视觉模型: {self._llm_vision.model_name}{diagnose_info}")
+        model_parts = [f"文本模型: {self._llm_text.model_name}"]
+        if self._llm_diagnose:
+            model_parts.append(f"诊断模型: {self._llm_diagnose.model_name}")
+        elif self._llm_vision is not self.llm:
+            model_parts.append(f"视觉模型: {self._llm_vision.model_name}")
+        if self._llm_fix is not self._llm_text:
+            model_parts.append(f"修复模型: {self._llm_fix.model_name}")
+        info(f"[Orchestrator] {'  '.join(model_parts)}")
         plan = await self.plan(markdown_content, image_list, prompt, mermaid_blocks)
         info(f"[Orchestrator] 规划完成: {len(plan.slides)} 页幻灯片，主题: {plan.theme}")
 
@@ -448,12 +458,12 @@ class Orchestrator:
             raw = response.choices[0].message.content or ""
             return self._adapter_vision.extract_html(raw)
         else:
-            messages = self._adapter_text.build_slide_messages(system_prompt, fix_text)
-            response = await self._llm_text.run(messages)
+            messages = self._adapter_fix.build_slide_messages(system_prompt, fix_text)
+            response = await self._llm_fix.run(messages)
             if response.usage is not None:
                 self.cost += response.usage
             raw = response.choices[0].message.content or ""
-            return self._adapter_text.extract_html(raw)
+            return self._adapter_fix.extract_html(raw)
 
     async def _call_llm_for_slide_fix(
         self, plan: DesignPlan, outline: SlideOutline, html: str,
@@ -472,12 +482,12 @@ class Orchestrator:
             plan=plan,
         )
 
-        messages = self._adapter_text.build_slide_messages(system_prompt, fix_text)
-        response = await self._llm_text.run(messages)
+        messages = self._adapter_fix.build_slide_messages(system_prompt, fix_text)
+        response = await self._llm_fix.run(messages)
         if response.usage is not None:
             self.cost += response.usage
         raw = response.choices[0].message.content or ""
-        return self._adapter_text.extract_html(raw)
+        return self._adapter_fix.extract_html(raw)
 
     async def _route_fix(
         self,

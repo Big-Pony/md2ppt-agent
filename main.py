@@ -85,6 +85,7 @@ async def generate(
     text_model_cfg = config_data.pop("text_model", None)
     vision_model_cfg = config_data.pop("vision_model", None)
     diagnose_model_cfg = config_data.pop("diagnose_model", None)
+    fix_model_cfg = config_data.pop("fix_model", None)
 
     # 将适配器的 client_kwargs 合并进 LLM 配置
     llm_config = config_data.get("design_agent", config_data)
@@ -106,6 +107,7 @@ async def generate(
     llm_text, adapter_text = _build_sub_llm(text_model_cfg, main_base, adapter, thinking) if text_model_cfg else (None, None)
     llm_vision, adapter_vision = _build_sub_llm(vision_model_cfg, main_base, adapter, thinking) if vision_model_cfg else (None, None)
     llm_diagnose, adapter_diagnose = _build_sub_llm(diagnose_model_cfg, main_base, adapter) if diagnose_model_cfg else (None, None)
+    llm_fix, adapter_fix = _build_sub_llm(fix_model_cfg, main_base, adapter) if fix_model_cfg else (None, None)
 
     # 2. 创建工作目录
     workspace = Path(output_dir).absolute()
@@ -164,6 +166,8 @@ async def generate(
             adapter_vision=adapter_vision,
             llm_diagnose=llm_diagnose,
             adapter_diagnose=adapter_diagnose,
+            llm_fix=llm_fix,
+            adapter_fix=adapter_fix,
         )
         slides_dir_str = await orchestrator.run(str(md_dest), full_prompt)
         info(f"设计完成: {slides_dir_str}")
