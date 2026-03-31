@@ -144,6 +144,33 @@ class MiniMaxAdapter(ModelAdapter):
         return False
 
 
+class QwenAdapter(ModelAdapter):
+    """通义千问适配器（DashScope OpenAI 兼容接口）。
+
+    差异:
+    - qwen3.5 系列为思考模型，响应中可能包含 <think>...</think> 推理块
+    - DashScope 不完全支持 OpenAI structured output (.parse())
+    - reasoning 字段名是 reasoning_content
+    """
+
+    @property
+    def supports_structured_output(self) -> bool:
+        return False
+
+    def clean_response(self, content: str) -> str:
+        """剥离 <think>...</think> 推理块"""
+        return re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+
+    def extract_reasoning(self, response_message) -> str | None:
+        return getattr(response_message, "reasoning_content", None)
+
+    def serialize_message(self, msg: ChatMessage) -> dict:
+        d = super().serialize_message(msg)
+        if msg.role == Role.ASSISTANT and msg.reasoning:
+            d["reasoning_content"] = msg.reasoning
+        return d
+
+
 class DeepSeekAdapter(ModelAdapter):
     """DeepSeek 适配器。
 
@@ -183,6 +210,7 @@ _ADAPTER_REGISTRY: dict[str, type[ModelAdapter]] = {
     "openai": ModelAdapter,
     "kimi": KimiAdapter,
     "kimi-code": KimiCodeAdapter,
+    "qwen": QwenAdapter,
     "deepseek": DeepSeekAdapter,
     "minimax": MiniMaxAdapter,
 }

@@ -207,6 +207,7 @@ class Orchestrator:
 
         try:
             data = get_json_from_response(cleaned)
+            data = self._fix_plan_json(data)
             plan = DesignPlan.model_validate(data)
         except Exception as e:
             raise ValueError(
@@ -217,6 +218,44 @@ class Orchestrator:
         self._validate_css_skeleton(plan)
 
         return plan
+
+    @staticmethod
+    def _fix_plan_json(data: dict) -> dict:
+        """修复 LLM 输出的规划 JSON 结构问题。
+
+        常见问题：LLM 将后续 slide 对象错误嵌入某一页的 source_paragraphs 中，
+        导致 slides 数组不完整且 source_paragraphs 包含非字符串元素。
+        """
+        if not isinstance(data, dict) or "slides" not in data:
+            return data
+
+        slides = data["slides"]
+        if not isinstance(slides, list):
+            return data
+
+        extracted: list[dict] = []
+        for slide in slides:
+            if not isinstance(slide, dict):
+                continue
+            sp = slide.get("source_paragraphs")
+            if isinstance(sp, list):
+                # 提取误嵌入 source_paragraphs 的 slide 对象
+                for item in sp:
+                    if isinstance(item, dict) and "slide_number" in item:
+                        extracted.append(item)
+
+        if extracted:
+            # 收集已有 slide_number
+            existing = {s.get("slide_number") for s in slides if isinstance(s, dict)}
+            for s in extracted:
+                if s.get("slide_number") not in existing:
+                    slides.append(s)
+                    existing.add(s["slide_number"])
+            # 按 slide_number 排序
+            slides.sort(key=lambda s: s.get("slide_number", 0) if isinstance(s, dict) else 0)
+            data["slides"] = slides
+
+        return data
 
     def _validate_css_skeleton(self, plan: DesignPlan) -> None:
         """校验 css_skeleton 中的必需变量，缺失则补全默认值。"""

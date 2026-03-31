@@ -103,10 +103,18 @@ class SlideOutline(BaseModel):
     title: str
     layout_type: str  # cover, section-divider, key-points, two-column, three-column, big-number, table, timeline, quote, image-text, full-image, summary
     key_points: list[str]
-    source_paragraphs: list[str]
+    source_paragraphs: list[str] = []
     images: list[str] = []
     mermaid_diagrams: list[str] = []  # 分配的 mermaid 代码块 ID，如 ["mermaid_1"]
     notes: str = ""
+
+    @field_validator("source_paragraphs", mode="before")
+    @classmethod
+    def filter_source_paragraphs(cls, v: list) -> list[str]:
+        """过滤非字符串元素（LLM 有时会将后续 slide 对象错误嵌入此字段）"""
+        if not isinstance(v, list):
+            return []
+        return [item for item in v if isinstance(item, str)]
 
     @field_validator("layout_type")
     @classmethod
