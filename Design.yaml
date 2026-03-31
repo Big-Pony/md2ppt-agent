@@ -598,8 +598,9 @@ slide_instruction: |
 slide_fix_instruction: |
   你之前生成的幻灯片 HTML 存在布局问题，请修复后重新输出完整 HTML。
 
-  检测到的问题：
-  {{ error }}
+  <诊断报告>
+  {{ diagnosis_report }}
+  </诊断报告>
 
   {% if fix_history %}
   历史失败记录（避免重复相同的修复思路）：
@@ -608,21 +609,12 @@ slide_fix_instruction: |
   {% endfor %}
 
   {% endif %}
-  {% if layout_info %}
-  元素坐标快照（可与截图对照，精确定位溢出/裁剪位置）：
-  {{ layout_info }}
-
-  快照解读：
-  - [行数:28/21容量] 表示该元素实际渲染了 28 行，但容器只能容纳 21 行，需要削减 7 行的内容量
-  - ⚠️ 纵向裁剪+117px 表示有 117px 的内容被 overflow:hidden 截断了
-  - 优先修复带 ⚠️ 标记的元素，它们是导致问题的根源
-  {% endif %}
-
-  <修复策略（按优先级执行，优先使用靠前的策略）>
-  1. 精简文字内容：删除次要要点、合并冗余描述、缩短段落（最有效）
-  2. 降低字号：正文可从 --fs-md 降至 --fs-sm，但不得低于 18px
-  3. 简化版式结构：减少卡片/色块层级，用更紧凑的布局（如 .cols-2 改为纵向列表）
-  4. 缩小间距：减少 padding/gap/margin，但保持基本可读性
+  <修复策略（按诊断报告的 priority_fixes 顺序执行）>
+  - reduce_content: 精简文字，删除次要要点、合并冗余描述、缩短段落（最有效）
+  - reduce_font_size: 降低字号，正文可从 --fs-md 降至 --fs-sm，但不得低于 18px
+  - reduce_spacing: 缩小 padding/gap/margin，但保持基本可读性
+  - simplify_layout: 减少卡片/色块层级，用更紧凑的布局（如 .cols-2 改为纵向列表）
+  - fix_style: 修正具体样式属性
   </修复策略>
 
   <禁止操作（以下做法会导致验证再次失败或引入新问题）>
