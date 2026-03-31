@@ -159,6 +159,30 @@ class SlideResult(BaseModel):
     error: str | None = None
 
 
+class VisualIssue(BaseModel):
+    """视觉校验诊断出的单个问题"""
+
+    type: Literal["overflow", "clip", "overlap", "style", "layout"]
+    severity: Literal["critical", "warning"]
+    element: str
+    description: str
+    suggested_fix: Literal[
+        "reduce_content",
+        "reduce_font_size",
+        "reduce_spacing",
+        "simplify_layout",
+        "fix_style",
+    ]
+
+
+class DiagnosisReport(BaseModel):
+    """VL 模型输出的结构化诊断报告"""
+
+    issues: list[VisualIssue]
+    overall_assessment: str
+    priority_fixes: list[str]
+
+
 class RoleConfig(BaseModel):
     """Role configuration model"""
 
