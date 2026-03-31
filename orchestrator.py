@@ -78,6 +78,8 @@ class Orchestrator:
         llm_vision: LLM | None = None,
         adapter_text: ModelAdapter | None = None,
         adapter_vision: ModelAdapter | None = None,
+        llm_diagnose: LLM | None = None,
+        adapter_diagnose: ModelAdapter | None = None,
         config_file: str | None = None,
     ):
         self.llm = llm
@@ -93,6 +95,8 @@ class Orchestrator:
         self._llm_vision = llm_vision or llm
         self._adapter_text = adapter_text or adapter
         self._adapter_vision = adapter_vision or adapter
+        self._llm_diagnose = llm_diagnose
+        self._adapter_diagnose = adapter_diagnose
         self.cost = Cost()
         self._playwright = None  # 生命周期由 generate_all 管理
         self._mermaid_map: dict[str, str] = {}  # mermaid_id → code
@@ -123,6 +127,9 @@ class Orchestrator:
         )
         self._slide_fix_instruction_tpl = Template(
             self.role_config.slide_fix_instruction or "", undefined=StrictUndefined
+        )
+        self._slide_diagnose_instruction_tpl = Template(
+            self.role_config.slide_diagnose_instruction or "", undefined=StrictUndefined
         )
 
     async def run(self, markdown_file: str, prompt: str) -> str:
