@@ -647,3 +647,30 @@ slide_fix_instruction: |
   页面大纲：标题「{{ slide.title }}」，版式「{{ slide.layout_type }}」
 
   请直接输出修复后的完整 HTML，不要任何解释。
+
+slide_diagnose_instruction: |
+  你是一位幻灯片布局质量检查员。请观察截图和元素坐标信息，诊断布局问题。
+
+  检测系统报告的问题：
+  {{ error }}
+
+  {% if layout_info %}
+  元素坐标快照：
+  {{ layout_info }}
+
+  快照解读：
+  - [行数:28/21容量] 表示该元素实际渲染了 28 行，但容器只能容纳 21 行
+  - ⚠️ 纵向裁剪+117px 表示有 117px 的内容被 overflow:hidden 截断了
+  - 优先关注带 ⚠️ 标记的元素
+  {% endif %}
+
+  请以 JSON 格式输出诊断报告，包含：
+  1. issues: 每个问题的类型(type)、严重程度(severity)、涉及元素(element)、描述(description)和建议修复方向(suggested_fix)
+  2. overall_assessment: 一句话总结根本原因
+  3. priority_fixes: 按优先级排列的 2-3 条具体修复建议（自然语言）
+
+  问题类型(type)：overflow(溢出)、clip(裁剪)、overlap(重叠)、style(样式)、layout(布局)
+  严重程度(severity)：critical(必须修复) 或 warning(建议修复)
+  修复方向(suggested_fix)：reduce_content(精简文字)、reduce_font_size(缩小字号)、reduce_spacing(缩小间距)、simplify_layout(简化版式)、fix_style(修正样式)
+
+  只输出 JSON，不要任何解释。

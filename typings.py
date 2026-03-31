@@ -196,6 +196,7 @@ class RoleConfig(BaseModel):
     slide_system: dict[str, str] | None = None
     slide_instruction: str | None = None
     slide_fix_instruction: str | None = None
+    slide_diagnose_instruction: str | None = None
 
 
 class Cost(BaseModel):
