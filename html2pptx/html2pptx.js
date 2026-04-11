@@ -868,7 +868,8 @@ async function extractSlideData(page) {
      * machines. Forcing Microsoft YaHei avoids that entirely.
      */
     const FIXED_FONT_FACE = 'Microsoft YaHei';
-    const extractFontFace = () => FIXED_FONT_FACE;
+    // eslint-disable-next-line no-unused-vars
+    const extractFontFace = (_el, _fontFamily) => FIXED_FONT_FACE;
 
     const pxToInch = (px) => px / PX_PER_IN;
     const pxToPoints = (pxStr) => parseFloat(pxStr) * PT_PER_PX;
