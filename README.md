@@ -7,7 +7,7 @@
 - **两阶段并行架构** — 全局规划 + 并发生成，相比传统 ReAct 串行模式 token 消耗降低 90%、耗时缩短 60-85%
 - **双层视觉校验** — 结构解析 + Playwright 像素级溢出检测，自动修复不合规页面
 - **CSS 骨架注入** — 按内容自动生成设计 token，跨页风格一致且每份文稿风格各异
-- **多模型适配** — 统一适配器层抹平厂商差异，支持 Kimi / DeepSeek / OpenAI 等
+- **多模型适配** — 统一适配器层抹平厂商差异，支持 Kimi / DeepSeek / OpenAI / Qwen 等
 - **灵活部署** — CLI、HTTP API、Docker 三种方式开箱即用
 
 ## 快速开始
@@ -119,23 +119,23 @@ text_model:
 
 在同等效果下，将大量文本调用路由到更便宜的文本模型，可显著降低 token 成本。
 
-| 调用场景 | 使用模型 |
-|---------|---------|
-| Phase 1 规划 | `text_model`（未配置→主模型） |
-| Phase 2 首次生成 | `text_model`（未配置→主模型） |
-| 修复（无截图，结构问题） | `text_model`（未配置→主模型） |
+| 调用场景                 | 使用模型                        |
+| ------------------------ | ------------------------------- |
+| Phase 1 规划             | `text_model`（未配置→主模型）   |
+| Phase 2 首次生成         | `text_model`（未配置→主模型）   |
+| 修复（无截图，结构问题） | `text_model`（未配置→主模型）   |
 | 修复（有截图，视觉问题） | `vision_model`（未配置→主模型） |
 
 ### 支持的适配器
 
-| adapter | 模型示例 | parallel | react | 说明 |
-|---------|---------|----------|-------|------|
-| `kimi` | moonshot-v1-32k | ✅ | ✅ | Kimi 官方 API，兼容性最好，支持图片渲染 |
-| `kimi-code` | kimi-for-coding | ✅ | ✅ | Kimi Code（Claude Code 工具集成专用） |
-| `deepseek` | deepseek-reasoner | ✅ | ❌ | 不支持 tool calling，HTML 图片引用可能空白 |
-| `deepseek` | deepseek-chat | ✅ | ✅ | |
-| `openai` | gpt-4o | ✅ | ✅ | |
-| `minimax` | MiniMax-Text-01 | ✅ | ✅ | MiniMax API（api.minimaxi.com） |
+| adapter     | 模型示例          | parallel | react | 说明                                       |
+| ----------- | ----------------- | -------- | ----- | ------------------------------------------ |
+| `kimi`      | moonshot-v1-32k   | ✅       | ✅    | Kimi 官方 API，兼容性最好，支持图片渲染    |
+| `kimi-code` | kimi-for-coding   | ✅       | ✅    | Kimi Code（Claude Code 工具集成专用）      |
+| `deepseek`  | deepseek-reasoner | ✅       | ❌    | 不支持 tool calling，HTML 图片引用可能空白 |
+| `deepseek`  | deepseek-chat     | ✅       | ✅    |                                            |
+| `openai`    | gpt-4o            | ✅       | ✅    |                                            |
+| `minimax`   | MiniMax-Text-01   | ✅       | ✅    | MiniMax API（api.minimaxi.com）            |
 
 > **注意**：`deepseek-reasoner` 不支持 tool calling，只能用于 `parallel` 模式。
 
@@ -167,26 +167,26 @@ Swagger UI：http://localhost:8000/docs
 
 **接口列表：**
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/health` | 健康检查 |
-| `POST` | `/generate/sync` | 同步生成，直接返回 PPTX 文件流 |
-| `POST` | `/generate/async` | 异步生成，立即返回 `task_id` |
-| `GET` | `/tasks/{task_id}` | 查询任务状态 |
-| `GET` | `/tasks/{task_id}/download` | 下载已完成任务的 PPTX |
+| 方法   | 路径                        | 说明                           |
+| ------ | --------------------------- | ------------------------------ |
+| `GET`  | `/health`                   | 健康检查                       |
+| `POST` | `/generate/sync`            | 同步生成，直接返回 PPTX 文件流 |
+| `POST` | `/generate/async`           | 异步生成，立即返回 `task_id`   |
+| `GET`  | `/tasks/{task_id}`          | 查询任务状态                   |
+| `GET`  | `/tasks/{task_id}/download` | 下载已完成任务的 PPTX          |
 
 **请求参数（sync / async 共用，`multipart/form-data`）：**
 
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `file` | UploadFile（.md） | 必填 | Markdown 文稿，最大 1MB |
-| `prompt` | str | `"请根据文稿内容制作幻灯片"` | 自定义提示语 |
-| `language` | `zh` / `en` | `zh` | 语言 |
-| `aspect_ratio` | `16:9` / `4:3` / `A1`~`A4` | `16:9` | 幻灯片比例 |
-| `mode` | `parallel` / `react` | `parallel` | 生成模式 |
-| `concurrency` | int（1-20） | `5` | 并发数（parallel 模式） |
-| `max_retries` | int（0-10） | `3` | 每页最大重试次数 |
-| `fix_history` | bool | `false` | [调试] 开启重试历史记录 |
+| 参数           | 类型                       | 默认值                       | 说明                    |
+| -------------- | -------------------------- | ---------------------------- | ----------------------- |
+| `file`         | UploadFile（.md）          | 必填                         | Markdown 文稿，最大 1MB |
+| `prompt`       | str                        | `"请根据文稿内容制作幻灯片"` | 自定义提示语            |
+| `language`     | `zh` / `en`                | `zh`                         | 语言                    |
+| `aspect_ratio` | `16:9` / `4:3` / `A1`~`A4` | `16:9`                       | 幻灯片比例              |
+| `mode`         | `parallel` / `react`       | `parallel`                   | 生成模式                |
+| `concurrency`  | int（1-20）                | `5`                          | 并发数（parallel 模式） |
+| `max_retries`  | int（0-10）                | `3`                          | 每页最大重试次数        |
+| `fix_history`  | bool                       | `false`                      | [调试] 开启重试历史记录 |
 
 **调用示例：**
 
@@ -312,11 +312,11 @@ flowchart TD
 
 **与 react 模式的效果对比：**
 
-| 指标 | react 模式 | parallel 模式 |
-|------|-----------|--------------|
-| Prompt tokens | ~950K | ~80K（-90%）|
-| 端到端耗时 | ~14 min | ~2-6 min |
-| 页数控制 | Agent 自由发挥 | Planning 阶段精确决定 |
+| 指标          | react 模式     | parallel 模式         |
+| ------------- | -------------- | --------------------- |
+| Prompt tokens | ~950K          | ~80K（-90%）          |
+| 端到端耗时    | ~14 min        | ~2-6 min              |
+| 页数控制      | Agent 自由发挥 | Planning 阶段精确决定 |
 
 #### 单页生成状态机
 
@@ -344,11 +344,11 @@ stateDiagram-v2
 
 Playwright 渲染后通过 JS 检测以下问题，任一触发即进入修复循环：
 
-| 检测类型 | 说明 |
-|---------|------|
-| 纵向 body 溢出 | `body.scrollHeight > slideH` |
-| 横向 body 溢出 | `body.scrollWidth > slideW` |
-| 元素底边/右边越界 | `rect.bottom > slideH` 或 `rect.right > slideW` |
+| 检测类型               | 说明                                                  |
+| ---------------------- | ----------------------------------------------------- |
+| 纵向 body 溢出         | `body.scrollHeight > slideH`                          |
+| 横向 body 溢出         | `body.scrollWidth > slideW`                           |
+| 元素底边/右边越界      | `rect.bottom > slideH` 或 `rect.right > slideW`       |
 | `overflow:hidden` 裁剪 | 容器设置了裁剪但内容超出（纵向/横向），内容被静默截断 |
 
 **修复上下文 — 元素坐标快照：**
@@ -393,21 +393,31 @@ CSS 骨架方案的核心是**按内容生成设计系统，而不是固定模�
 ```css
 :root {
   /* 颜色 */
-  --c-bg: #f5f7fa;       --c-primary: #1e3a5f;
-  --c-secondary: #4a6fa5; --c-accent: #e07a5f;
-  --c-text: #2d3748;     --c-text-muted: #718096;
+  --c-bg: #f5f7fa;
+  --c-primary: #1e3a5f;
+  --c-secondary: #4a6fa5;
+  --c-accent: #e07a5f;
+  --c-text: #2d3748;
+  --c-text-muted: #718096;
   /* 字体 */
-  --f-title: 'Arial', sans-serif;
-  --f-body: 'Arial', sans-serif;
+  --f-title: "Arial", sans-serif;
+  --f-body: "Arial", sans-serif;
   /* 间距（密度随风格调整：学术宽松/科技紧凑） */
-  --sp-xs: 8px;  --sp-sm: 14px;  --sp-md: 24px;
-  --sp-lg: 40px; --sp-xl: 60px;
+  --sp-xs: 8px;
+  --sp-sm: 14px;
+  --sp-md: 24px;
+  --sp-lg: 40px;
+  --sp-xl: 60px;
   /* 字号（基准随风格调整） */
-  --fs-xs: 14px; --fs-sm: 16px; --fs-md: 18px;
-  --fs-lg: 22px; --fs-xl: 32px; --fs-2xl: 44px;
+  --fs-xs: 14px;
+  --fs-sm: 16px;
+  --fs-md: 18px;
+  --fs-lg: 22px;
+  --fs-xl: 32px;
+  --fs-2xl: 44px;
   /* 风格 token */
-  --radius: 4px;  /* 0=严肃 / 4-8px=商务 / 12px+=活泼 */
-  --shadow: 0 2px 8px rgba(0,0,0,.1);
+  --radius: 4px; /* 0=严肃 / 4-8px=商务 / 12px+=活泼 */
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 ```
 
@@ -419,13 +429,13 @@ Phase 2 每页生成时，HTML `<style>` 中首先注入该骨架，LLM 使用�
 
 同一份学术讲义，自动推断 vs 用户指定"赛博朋克科技感"的骨架差异：
 
-| token | 自动推断（学术风） | 用户指定（赛博朋克） |
-|-------|-----------------|------------|
-| `--c-bg` | `#f5f7fa` 浅灰白 | `#0a0a12` 深黑 |
-| `--c-primary` | `#1e3a5f` 深蓝 | `#00f0ff` 霓虹青 |
-| `--c-accent` | `#e07a5f` 暖橙 | `#39ff14` 荧光绿 |
-| `--radius` | `4px` 商务感 | `0px` 冷峻感 |
-| `--sp-xl` | `60px` 宽松 | `48px` 紧凑 |
+| token         | 自动推断（学术风） | 用户指定（赛博朋克） |
+| ------------- | ------------------ | -------------------- |
+| `--c-bg`      | `#f5f7fa` 浅灰白   | `#0a0a12` 深黑       |
+| `--c-primary` | `#1e3a5f` 深蓝     | `#00f0ff` 霓虹青     |
+| `--c-accent`  | `#e07a5f` 暖橙     | `#39ff14` 荧光绿     |
+| `--radius`    | `4px` 商务感       | `0px` 冷峻感         |
+| `--sp-xl`     | `60px` 宽松        | `48px` 紧凑          |
 
 ### react 模式（ReAct 循环）
 
