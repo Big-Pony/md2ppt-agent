@@ -365,6 +365,55 @@ class TaskDetailResponse(BaseModel):
     error: str | None = None
 
 
+# ============ 批量查询 ============
+
+MAX_BATCH_SIZE = 500
+
+
+class BatchTaskQueryRequest(BaseModel):
+    task_ids: list[str]
+
+
+class BatchTaskItem(BaseModel):
+    task_id: str
+    status: str  # pending|running|done|failed|not_found
+    created_at: datetime | None = None
+    completed_at: datetime | None = None
+    output_path: str | None = None
+    error: str | None = None
+
+
+class BatchTaskResponse(BaseModel):
+    tasks: list[BatchTaskItem]
+
+
+@app.post("/tasks/batch", response_model=BatchTaskResponse)
+async def get_tasks_batch(req: BatchTaskQueryRequest):
+    if not req.task_ids:
+        raise HTTPException(status_code=422, detail="task_ids 不能为空")
+    if len(req.task_ids) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"单次最多查询 {MAX_BATCH_SIZE} 个任务,当前 {len(req.task_ids)}",
+        )
+
+    items: list[BatchTaskItem] = []
+    for task_id in req.task_ids:
+        task = _tasks.get(task_id)
+        if task is None:
+            items.append(BatchTaskItem(task_id=task_id, status="not_found"))
+        else:
+            items.append(BatchTaskItem(
+                task_id=task.task_id,
+                status=task.status,
+                created_at=task.created_at,
+                completed_at=task.completed_at,
+                output_path=task.output_path,
+                error=task.error,
+            ))
+    return BatchTaskResponse(tasks=items)
+
+
 @app.get("/tasks/{task_id}", response_model=TaskDetailResponse)
 async def get_task(task_id: str):
     task = _tasks.get(task_id)

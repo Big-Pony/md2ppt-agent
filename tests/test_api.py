@@ -204,3 +204,30 @@ def test_sync_invalid_file_rejected(client):
         files={"file": ("test.txt", b"hello", "text/plain")},
     )
     assert resp.status_code == 422
+
+
+# ---- /tasks/batch ----
+
+def test_batch_query_happy_path(client):
+    """批量查询存在的单个 task,返回完整字段"""
+    from api import TaskState, _tasks
+
+    task_id = "test-batch-happy-1"
+    task = TaskState(task_id=task_id, output_dir="/tmp/batch-happy-1")
+    task.status = "done"
+    task.output_path = "/tmp/batch-happy-1/output.pptx"
+    _tasks[task_id] = task
+
+    try:
+        resp = client.post("/tasks/batch", json={"task_ids": [task_id]})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["tasks"]) == 1
+        item = data["tasks"][0]
+        assert item["task_id"] == task_id
+        assert item["status"] == "done"
+        assert item["output_path"] == "/tmp/batch-happy-1/output.pptx"
+        assert item["error"] is None
+        assert item["created_at"] is not None
+    finally:
+        _tasks.pop(task_id, None)
