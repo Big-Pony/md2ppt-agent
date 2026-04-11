@@ -863,9 +863,10 @@ async function extractSlideData(page) {
      * readability in the generated pptx (Windows & Mac Office both ship Microsoft YaHei).
      *
      * We intentionally ignore the CDP-detected actual font and the CSS fontFamily chain:
-     * the container only has CJK-incapable fallback fonts (IPA Gothic / Unifont), whose
-     * names would be embedded into the pptx and trigger broken CJK rendering on end-user
-     * machines. Forcing Microsoft YaHei avoids that entirely.
+     * embedding whatever font name Chromium actually used (even with Noto CJK installed
+     * in the container) would tie the pptx to font names that may not exist on the
+     * end user's machine. Forcing Microsoft YaHei — which ships with Windows 7+ and
+     * Mac Office — avoids cross-platform fallback issues entirely.
      */
     const FIXED_FONT_FACE = 'Microsoft YaHei';
     // eslint-disable-next-line no-unused-vars
