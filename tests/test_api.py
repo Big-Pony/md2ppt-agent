@@ -231,3 +231,52 @@ def test_batch_query_happy_path(client):
         assert item["created_at"] is not None
     finally:
         _tasks.pop(task_id, None)
+
+
+def test_batch_query_mixed_found_and_not_found(client):
+    """混合存在与不存在的 task_id,not_found 条目也返回且顺序保持"""
+    from api import TaskState, _tasks
+
+    task_id = "test-batch-mixed-exists"
+    task = TaskState(task_id=task_id, output_dir="/tmp/batch-mixed")
+    task.status = "running"
+    _tasks[task_id] = task
+
+    try:
+        resp = client.post("/tasks/batch", json={
+            "task_ids": [task_id, "nonexistent-xyz", task_id]
+        })
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["tasks"]) == 3
+
+        # 顺序保持:位置 0 = 存在,位置 1 = not_found,位置 2 = 重复存在
+        assert data["tasks"][0]["task_id"] == task_id
+        assert data["tasks"][0]["status"] == "running"
+
+        assert data["tasks"][1]["task_id"] == "nonexistent-xyz"
+        assert data["tasks"][1]["status"] == "not_found"
+        assert data["tasks"][1]["created_at"] is None
+        assert data["tasks"][1]["completed_at"] is None
+        assert data["tasks"][1]["output_path"] is None
+        assert data["tasks"][1]["error"] is None
+
+        # 重复 id 保留
+        assert data["tasks"][2]["task_id"] == task_id
+        assert data["tasks"][2]["status"] == "running"
+    finally:
+        _tasks.pop(task_id, None)
+
+
+def test_batch_query_all_not_found(client):
+    """全部 task_id 不存在,HTTP 200 且全部标记为 not_found"""
+    resp = client.post("/tasks/batch", json={
+        "task_ids": ["ghost-1", "ghost-2", "ghost-3"]
+    })
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data["tasks"]) == 3
+    for item in data["tasks"]:
+        assert item["status"] == "not_found"
+        assert item["created_at"] is None
+        assert item["output_path"] is None
