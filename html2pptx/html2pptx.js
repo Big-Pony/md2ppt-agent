@@ -859,26 +859,16 @@ async function extractSlideData(page) {
     };
 
     /**
-     * Extract fontFace from the browser's actual rendered font (via CDP data attribute)
-     * or fall back to CSS fontFamily parsing.
-     * @param {Element} el - The DOM element
-     * @param {string} fontFamily - The CSS computed fontFamily string
+     * Return a fixed fontFace for all text elements to ensure cross-platform
+     * readability in the generated pptx (Windows & Mac Office both ship Microsoft YaHei).
+     *
+     * We intentionally ignore the CDP-detected actual font and the CSS fontFamily chain:
+     * the container only has CJK-incapable fallback fonts (IPA Gothic / Unifont), whose
+     * names would be embedded into the pptx and trigger broken CJK rendering on end-user
+     * machines. Forcing Microsoft YaHei avoids that entirely.
      */
-    const extractFontFace = (el, fontFamily) => {
-      // Prefer the actual font detected by CDP (CSS.getPlatformFontsForNode)
-      const actualFont = el?.getAttribute?.('data-actual-font');
-      if (actualFont) return actualFont;
-
-      // Fallback: parse CSS fontFamily
-      if (!fontFamily) return 'Microsoft YaHei';
-      const fonts = fontFamily.split(',').map(f => f.replace(/['"]/g, '').trim()).filter(f => f);
-      if (fonts.length === 0) return 'Microsoft YaHei';
-
-      // Generic CSS font families that should not be used as fontFace
-      const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded']);
-
-      return fonts.find(f => !GENERIC_FAMILIES.has(f.toLowerCase())) || fonts[0];
-    };
+    const FIXED_FONT_FACE = 'Microsoft YaHei';
+    const extractFontFace = () => FIXED_FONT_FACE;
 
     const pxToInch = (px) => px / PX_PER_IN;
     const pxToPoints = (pxStr) => parseFloat(pxStr) * PT_PER_PX;
