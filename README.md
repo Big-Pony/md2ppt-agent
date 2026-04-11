@@ -173,6 +173,7 @@ Swagger UI：http://localhost:8000/docs
 | `POST` | `/generate/sync`            | 同步生成，直接返回 PPTX 文件流 |
 | `POST` | `/generate/async`           | 异步生成，立即返回 `task_id`   |
 | `GET`  | `/tasks/{task_id}`          | 查询任务状态                   |
+| `POST` | `/tasks/batch`              | 批量查询任务状态（最多 500 个）|
 | `GET`  | `/tasks/{task_id}/download` | 下载已完成任务的 PPTX          |
 
 **请求参数（sync / async 共用，`multipart/form-data`）：**
