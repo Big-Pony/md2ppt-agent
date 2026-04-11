@@ -280,3 +280,29 @@ def test_batch_query_all_not_found(client):
         assert item["status"] == "not_found"
         assert item["created_at"] is None
         assert item["output_path"] is None
+
+
+def test_batch_query_empty_list_returns_422(client):
+    """task_ids 为空数组返回 422"""
+    resp = client.post("/tasks/batch", json={"task_ids": []})
+    assert resp.status_code == 422
+    assert "task_ids" in resp.json()["detail"]
+
+
+def test_batch_query_over_limit_returns_422(client):
+    """task_ids 超过 500 个返回 422"""
+    task_ids = [f"over-limit-id-{i}" for i in range(501)]
+    resp = client.post("/tasks/batch", json={"task_ids": task_ids})
+    assert resp.status_code == 422
+    assert "500" in resp.json()["detail"]
+
+
+def test_batch_query_exactly_max_size_passes(client):
+    """task_ids 恰好 500 个时通过,全部 not_found"""
+    task_ids = [f"max-id-{i}" for i in range(500)]
+    resp = client.post("/tasks/batch", json={"task_ids": task_ids})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data["tasks"]) == 500
+    assert data["tasks"][0]["status"] == "not_found"
+    assert data["tasks"][-1]["status"] == "not_found"
