@@ -162,3 +162,32 @@ def test_download_zip_writes_file(monkeypatch, tmp_path):
     out = tmp_path / "c.zip"
     m.download_zip(["T1"], ["第1章"], ppt_base_url="http://ppt:8000", out_path=str(out))
     assert out.read_bytes() == b"ZIPBYTES"
+
+
+def test_batch_poll_loops_until_terminal(monkeypatch):
+    seq = [
+        {"tasks": [{"status": "running"}, {"status": "pending"}]},
+        {"tasks": [{"status": "done"}, {"status": "running"}]},
+        {"tasks": [{"status": "done"}, {"status": "done"}]},
+    ]
+    calls = {"n": 0}
+
+    def fake_post(url, payload, timeout=60):
+        r = seq[calls["n"]]
+        calls["n"] += 1
+        return r
+
+    monkeypatch.setattr(m, "_post_json", fake_post)
+    monkeypatch.setattr(m.time, "sleep", lambda *_: None)
+    items = m.batch_poll(["a", "b"], ppt_base_url="http://ppt:8000", interval=0, log=lambda *_: None)
+    assert calls["n"] == 3
+    assert [it["status"] for it in items] == ["done", "done"]
+
+
+def test_batch_poll_timeout(monkeypatch):
+    import pytest
+    monkeypatch.setattr(m, "_post_json",
+                        lambda url, payload, timeout=60: {"tasks": [{"status": "running"}]})
+    monkeypatch.setattr(m.time, "sleep", lambda *_: None)
+    with pytest.raises(TimeoutError):
+        m.batch_poll(["a"], ppt_base_url="http://ppt:8000", interval=1, max_wait=2, log=lambda *_: None)

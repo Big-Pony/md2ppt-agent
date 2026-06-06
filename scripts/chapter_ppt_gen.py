@@ -244,8 +244,12 @@ def _post_json(url: str, payload: dict, timeout: int = 60):
         url, data=body, method="POST",
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")
+        raise RuntimeError(f"HTTP {e.code} @ {url}: {detail[:300]}") from e
 
 
 def submit_ppt(content: str, *, ppt_base_url: str, concurrency: int = 40,
@@ -267,8 +271,10 @@ def batch_poll(task_ids: list[str], *, ppt_base_url: str, interval: int = 30,
     waited = 0
     while True:
         items = _post_json(url, {"task_ids": task_ids})["tasks"]
+        if len(items) != len(task_ids):
+            raise RuntimeError(f"/tasks/batch 返回 {len(items)} 条，预期 {len(task_ids)} 条")
         done = sum(1 for it in items if it.get("status") in _TERMINAL)
-        log(f"[poll] {done}/{len(items)} 终态 | " +
+        log(f"[poll] {done}/{len(task_ids)} 终态 | " +
             " ".join(it.get("status", "?") for it in items))
         if _all_terminal(items):
             return items
