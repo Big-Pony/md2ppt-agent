@@ -349,7 +349,7 @@ def main() -> None:
             try:
                 results.append(fut.result())
             except Exception as e:  # noqa: BLE001
-                print(f"[ch{ch['no']:02d}] 失败: {e}")
+                print(f"[ch{ch['no']:02d}] 失败: {type(e).__name__}: {e}", file=sys.stderr)
 
     results.sort(key=lambda r: r["no"])
     task_ids = [r["task_id"] for r in results]
