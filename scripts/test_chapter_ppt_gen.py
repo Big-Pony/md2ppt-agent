@@ -129,3 +129,36 @@ def test_llm_chat_wraps_http_error(monkeypatch):
         m.llm_chat([{"role": "user", "content": "hi"}], m.LLMCfg("http://x", "k", "q"))
     msg = str(ei.value)
     assert "429" in msg and "rate limited" in msg
+
+
+def test_all_terminal():
+    assert m._all_terminal([{"status": "done"}, {"status": "failed"}, {"status": "not_found"}])
+    assert not m._all_terminal([{"status": "done"}, {"status": "running"}])
+
+
+def test_submit_ppt_returns_task_id(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(req, timeout=0):
+        captured["url"] = req.full_url
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return _FakeResp({"task_id": "T1", "status": "pending"})
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    tid = m.submit_ppt("# md", ppt_base_url="http://ppt:8000", concurrency=8)
+    assert tid == "T1"
+    assert captured["url"] == "http://ppt:8000/generate/text/async"
+    assert captured["body"]["concurrency"] == 8
+    assert captured["body"]["mode"] == "parallel"
+
+
+def test_download_zip_writes_file(monkeypatch, tmp_path):
+    class _Raw:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"ZIPBYTES"
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", lambda req, timeout=0: _Raw())
+    out = tmp_path / "c.zip"
+    m.download_zip(["T1"], ["第1章"], ppt_base_url="http://ppt:8000", out_path=str(out))
+    assert out.read_bytes() == b"ZIPBYTES"

@@ -227,3 +227,65 @@ def gen_outline(chapter: dict, syllabus: str, llm: LLMCfg) -> str:
          {"role": "user", "content": user}],
         llm, temperature=0.4, max_tokens=8192,
     )
+
+
+# ============ PPT 服务客户端 ============
+
+_TERMINAL = {"done", "failed", "not_found"}
+
+
+def _all_terminal(items: list[dict]) -> bool:
+    return all(it.get("status") in _TERMINAL for it in items)
+
+
+def _post_json(url: str, payload: dict, timeout: int = 60):
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def submit_ppt(content: str, *, ppt_base_url: str, concurrency: int = 40,
+               prompt: str = "请根据文稿内容制作幻灯片", timeout: int = 60) -> str:
+    """提交异步生成任务，返回 task_id。"""
+    data = _post_json(
+        ppt_base_url.rstrip("/") + "/generate/text/async",
+        {"content": content, "prompt": prompt, "language": "zh",
+         "aspect_ratio": "16:9", "mode": "parallel", "concurrency": concurrency},
+        timeout=timeout,
+    )
+    return data["task_id"]
+
+
+def batch_poll(task_ids: list[str], *, ppt_base_url: str, interval: int = 30,
+               max_wait: int = 3600, log=print) -> list[dict]:
+    """每 interval 秒 POST /tasks/batch，直到全部终态；返回最终 tasks 列表（顺序同 task_ids）。"""
+    url = ppt_base_url.rstrip("/") + "/tasks/batch"
+    waited = 0
+    while True:
+        items = _post_json(url, {"task_ids": task_ids})["tasks"]
+        done = sum(1 for it in items if it.get("status") in _TERMINAL)
+        log(f"[poll] {done}/{len(items)} 终态 | " +
+            " ".join(it.get("status", "?") for it in items))
+        if _all_terminal(items):
+            return items
+        if waited >= max_wait:
+            raise TimeoutError(f"批量轮询超时 {max_wait}s")
+        time.sleep(interval)
+        waited += interval
+
+
+def download_zip(task_ids: list[str], names: list[str], *, ppt_base_url: str,
+                 out_path: str, timeout: int = 300) -> str:
+    """调用 /tasks/zip 下载打包结果并写盘，返回 out_path。"""
+    body = json.dumps({"task_ids": task_ids, "names": names}).encode("utf-8")
+    req = urllib.request.Request(
+        ppt_base_url.rstrip("/") + "/tasks/zip", data=body, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        Path(out_path).write_bytes(r.read())
+    return out_path
