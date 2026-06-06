@@ -72,3 +72,36 @@ def test_slice_by_headings_line_anchored_ignores_same_number_inline_ref():
     assert "详见第 2 章：乙 的说明" in chs[0]["content"]   # 行中的内联引用留在第1章
     assert chs[1]["content"].startswith("第 2 章：乙")      # 第2章从真正的标题行开始
     assert "乙的正文" in chs[1]["content"]
+
+
+class _FakeResp:
+    def __init__(self, payload):
+        self._b = json.dumps(payload).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._b
+
+
+def test_llm_chat_parses_and_strips_think(monkeypatch):
+    payload = {"choices": [{"message": {"content": "<think>z</think>你好"}}]}
+    monkeypatch.setattr(m.urllib.request, "urlopen", lambda req, timeout=0: _FakeResp(payload))
+    out = m.llm_chat([{"role": "user", "content": "hi"}], m.LLMCfg("http://x", "k", "qwen3.6-flash"))
+    assert out == "你好"
+
+
+def test_split_chapters_composes_llm_and_slicer(monkeypatch):
+    text = "第 1 章：甲\n甲内容\n第 2 章：乙\n乙内容"
+    arr = [
+        {"no": 1, "title": "甲", "heading": "第 1 章：甲"},
+        {"no": 2, "title": "乙", "heading": "第 2 章：乙"},
+    ]
+    monkeypatch.setattr(m, "llm_chat", lambda messages, llm, **kw: json.dumps(arr))
+    chs = m.split_chapters(text, m.LLMCfg("http://x", "k", "qwen3.6-flash"))
+    assert [c["no"] for c in chs] == [1, 2]
+    assert "甲内容" in chs[0]["content"]

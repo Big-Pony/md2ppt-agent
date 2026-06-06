@@ -123,3 +123,100 @@ def _slice_by_headings(text: str, headings: list[dict]) -> list[dict]:
             "content": text[idx:end].strip(),
         })
     return chapters
+
+
+# ============ LLM 调用 ============
+
+def llm_chat(messages: list[dict], llm: LLMCfg, *, temperature: float = 0.3,
+             max_tokens: int = 4096, timeout: int = 300) -> str:
+    """调用 OpenAI 兼容 /chat/completions，返回去思考块后的文本内容。"""
+    url = llm.base_url.rstrip("/") + "/chat/completions"
+    body = json.dumps({
+        "model": llm.model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {llm.api_key}"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    return _strip_think(data["choices"][0]["message"]["content"])
+
+
+# ============ Prompt ============
+
+SPLIT_PROMPT = """你是教材结构解析专家。我会给你一份课程讲义全文，请识别出其中**真正的章节标题**，输出全部章节的有序列表。
+
+# 识别规则
+- 真正的章节标题形如「第 N 章：标题」「第N章 标题」，独立成行，是该章正文的起始。
+- 正文中**引用其它教材**的「第X章」（如"《Java 核心技术》第 3 章""参考第 5 章"）**不是**本讲义的章节标题，必须忽略。
+- 按出现顺序，从第 1 章开始连续编号。
+
+# 输出格式
+只输出一个 JSON 数组，不要任何解释、不要 markdown 代码块。每个元素：
+{"no": 章节序号(整数), "title": "章节标题(不含'第N章'前缀)", "heading": "讲义中该章标题行的原文(尽量逐字，含'第N章'前缀)"}
+
+示例：
+[{"no":1,"title":"Java 语言概述","heading":"第 1 章：Java 语言概述"}]"""
+
+OUTLINE_PROMPT = """# 角色
+你是一位资深课程教学设计专家，精通教材分析与课件结构化呈现。
+
+# 任务
+基于我提供的「本章讲义内容」，为该章生成一份 Markdown 课件大纲；「教学大纲」作为参考，确保内容与课程目标、重点难点对齐。
+
+# 核心要求
+1. 基于讲义提取本章核心知识点、定义、原理、案例、示例。
+2. 若讲义内容不足以支撑"至少 15 张幻灯片"，可结合教学大纲与课程知识体系合理补充（须与本章目标一致、不与讲义矛盾）。
+3. 每个小节课件**至少 15 张幻灯片**，可增至 20 张以上。
+4. 每张幻灯片包含：标题、展开说明的要点列表（非仅关键词）、讲师备注（含教学建议与用时参考）。
+
+# 推荐结构（可调整顺序与数量，封面页必须在第一页）
+- 封面页（课程名称、章节标题）
+- 课程导入 / 学习目标
+- 核心概念解析（每个概念可拆为 2 张：概念解析 + 深入剖析/应用拓展）
+- 案例分析（1-3 个案例，每个 2-3 张）
+- 互动环节 / 课堂练习（至少 1 个）
+- 知识结构图 / 重难点总结
+- 常见误区与答疑
+- 拓展知识 / 前沿动态
+- 本章小结
+- 课后任务与预习
+
+# 输出格式
+- 只输出 Markdown，不要任何额外解释。
+- 用 `---` 分隔每一张幻灯片，第一页为封面页。"""
+
+
+# ============ 组合：拆章 / 生成大纲 ============
+
+def split_chapters(lecture_text: str, llm: LLMCfg) -> list[dict]:
+    """LLM 识别章节标题 → 代码切片。返回 [{"no","title","content"}]。"""
+    raw = llm_chat(
+        [{"role": "system", "content": SPLIT_PROMPT},
+         {"role": "user", "content": lecture_text}],
+        llm, temperature=0.0, max_tokens=4096,
+    )
+    headings = _parse_json_array(raw)
+    return _slice_by_headings(lecture_text, headings)
+
+
+def gen_outline(chapter: dict, syllabus: str, llm: LLMCfg) -> str:
+    """为单章生成课件 Markdown 大纲。
+    注意：用字符串拼接而非 str.format —— 讲义/大纲正文含大量 {} （Java 代码），format 会报错。
+    """
+    user = (
+        "# 教学大纲（参考，用于对齐课程目标）\n" + syllabus +
+        "\n\n# 本章信息\n第 " + str(chapter["no"]) + " 章：" + chapter["title"] +
+        "\n\n# 本章讲义内容\n" + chapter["content"] +
+        "\n\n请为本章生成课件大纲（Markdown，用 --- 分隔每页，封面页在第一页，至少 15 页）。"
+    )
+    return llm_chat(
+        [{"role": "system", "content": OUTLINE_PROMPT},
+         {"role": "user", "content": user}],
+        llm, temperature=0.4, max_tokens=8192,
+    )
