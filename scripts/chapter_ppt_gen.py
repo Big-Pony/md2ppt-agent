@@ -67,3 +67,33 @@ def extract_docx_text(path: str) -> str:
     with zipfile.ZipFile(path) as z:
         xml = z.read("word/document.xml").decode("utf-8", "ignore")
     return "\n".join(_paragraphs_from_document_xml(xml))
+
+
+# ============ 章节切分 ============
+
+def _slice_by_headings(text: str, headings: list[dict]) -> list[dict]:
+    """按 LLM 识别出的章节标题，在原文中单调向后定位并切片。
+    每个 heading: {"no", "title", "heading"}；返回 [{"no", "title", "content"}]。
+    """
+    positions: list[tuple[int, dict]] = []
+    cursor = 0
+    for h in headings:
+        marker = (h.get("heading") or "").strip()
+        idx = text.find(marker, cursor) if marker else -1
+        if idx < 0:
+            mt = re.search(r"第\s*%d\s*章" % int(h["no"]), text[cursor:])
+            idx = (cursor + mt.start()) if mt else -1
+        if idx < 0:
+            continue
+        positions.append((idx, h))
+        cursor = idx + 1
+
+    chapters: list[dict] = []
+    for i, (idx, h) in enumerate(positions):
+        end = positions[i + 1][0] if i + 1 < len(positions) else len(text)
+        chapters.append({
+            "no": int(h["no"]),
+            "title": h.get("title", "").strip(),
+            "content": text[idx:end].strip(),
+        })
+    return chapters

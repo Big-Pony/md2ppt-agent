@@ -31,3 +31,31 @@ def test_paragraphs_from_document_xml():
         "</w:body>"
     )
     assert m._paragraphs_from_document_xml(xml) == ["第 1 章：概述", "正文内容"]
+
+
+def test_slice_by_headings_splits_and_keeps_inline_refs_in_body():
+    text = "前言\n第 1 章：甲\n甲的内容\n参考《X》第 9 章 内容\n第 2 章：乙\n乙的内容"
+    headings = [
+        {"no": 1, "title": "甲", "heading": "第 1 章：甲"},
+        {"no": 2, "title": "乙", "heading": "第 2 章：乙"},
+    ]
+    chs = m._slice_by_headings(text, headings)
+    assert len(chs) == 2
+    assert chs[0]["no"] == 1 and chs[0]["title"] == "甲"
+    assert "甲的内容" in chs[0]["content"]
+    assert "参考《X》第 9 章 内容" in chs[0]["content"]  # 内联引用留在第1章正文
+    assert "第 2 章" not in chs[0]["content"]            # 不越界
+    assert "乙的内容" in chs[1]["content"]
+
+
+def test_slice_by_headings_fallback_regex_when_heading_missing():
+    # heading 文本与原文不完全一致时，回退用 第N章 正则定位
+    text = "第 1 章 甲\n内容甲\n第 2 章 乙\n内容乙"
+    headings = [
+        {"no": 1, "title": "甲", "heading": "第1章：甲"},  # 故意不匹配
+        {"no": 2, "title": "乙", "heading": "第2章：乙"},
+    ]
+    chs = m._slice_by_headings(text, headings)
+    assert [c["no"] for c in chs] == [1, 2]
+    assert "内容甲" in chs[0]["content"]
+    assert "内容乙" in chs[1]["content"]
