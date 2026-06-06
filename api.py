@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import os
 import re
+import zipfile
 import shutil
 import uuid
 from contextlib import asynccontextmanager
@@ -13,7 +15,7 @@ from typing import Literal
 
 import yaml
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from main import generate
@@ -435,4 +437,62 @@ async def download_task(task_id: str):
         path=task.output_path,
         media_type="application/octet-stream",
         filename=f"presentation_{task_id[:8]}.pptx",
+    )
+
+
+# ============ 批量打包下载 ============
+
+_RE_UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def _safe_zip_name(name: str) -> str:
+    """清理 zip 内文件名中的非法字符，限长 80"""
+    cleaned = _RE_UNSAFE_NAME.sub("_", name).strip()
+    return (cleaned[:80] or "slide")
+
+
+class ZipRequest(BaseModel):
+    task_ids: list[str]
+    names: list[str] | None = None  # 可选，与 task_ids 对齐的文件名（不含 .pptx）
+
+
+@app.post("/tasks/zip")
+async def download_tasks_zip(req: ZipRequest):
+    if not req.task_ids:
+        raise HTTPException(status_code=422, detail="task_ids 不能为空")
+    if req.names is not None and len(req.names) != len(req.task_ids):
+        raise HTTPException(status_code=422, detail="names 长度必须与 task_ids 一致")
+
+    buf = io.BytesIO()
+    used: set[str] = set()
+    included = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for idx, task_id in enumerate(req.task_ids):
+            task = _tasks.get(task_id)
+            if task is None or task.status != "done" or not task.output_path:
+                continue
+            path = Path(task.output_path)
+            if not path.exists():
+                continue
+            if req.names and req.names[idx].strip():
+                base = _safe_zip_name(req.names[idx])
+            else:
+                base = f"{idx + 1:02d}_{task_id[:8]}"
+            arcname = f"{base}.pptx"
+            n = 1
+            while arcname in used:
+                arcname = f"{base}_{n}.pptx"
+                n += 1
+            used.add(arcname)
+            zf.write(str(path), arcname=arcname)
+            included += 1
+
+    if included == 0:
+        raise HTTPException(status_code=404, detail="没有可打包的已完成任务")
+
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="courseware.zip"'},
     )

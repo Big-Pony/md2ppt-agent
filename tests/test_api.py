@@ -306,3 +306,45 @@ def test_batch_query_exactly_max_size_passes(client):
     assert len(data["tasks"]) == 500
     assert data["tasks"][0]["status"] == "not_found"
     assert data["tasks"][-1]["status"] == "not_found"
+
+
+# ---- /tasks/zip ----
+
+def test_tasks_zip_packages_done_tasks(client, tmp_path):
+    import io
+    import zipfile
+    from api import TaskState, _tasks
+    _tasks.clear()
+    for tid in ("t1", "t2"):
+        d = tmp_path / tid
+        d.mkdir()
+        pptx = d / "output.pptx"
+        pptx.write_bytes(f"PPTX-{tid}".encode())
+        t = TaskState(task_id=tid, output_dir=str(d))
+        t.status = "done"
+        t.output_path = str(pptx)
+        _tasks[tid] = t
+    running = TaskState(task_id="t3", output_dir=str(tmp_path / "t3"))
+    running.status = "running"
+    _tasks["t3"] = running
+
+    resp = client.post("/tasks/zip", json={
+        "task_ids": ["t1", "t2", "t3"],
+        "names": ["第1章", "第2章", "第3章"],
+    })
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/zip"
+    zf = zipfile.ZipFile(io.BytesIO(resp.content))
+    names = zf.namelist()
+    assert len(names) == 2  # t3 未完成被跳过
+    assert "第1章.pptx" in names
+    assert zf.read("第1章.pptx") == b"PPTX-t1"
+    _tasks.clear()
+
+
+def test_tasks_zip_no_done_returns_404(client):
+    from api import _tasks
+    _tasks.clear()
+    resp = client.post("/tasks/zip", json={"task_ids": ["nope"]})
+    assert resp.status_code == 404
+    _tasks.clear()
