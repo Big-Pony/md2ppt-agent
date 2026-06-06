@@ -105,3 +105,27 @@ def test_split_chapters_composes_llm_and_slicer(monkeypatch):
     chs = m.split_chapters(text, m.LLMCfg("http://x", "k", "qwen3.6-flash"))
     assert [c["no"] for c in chs] == [1, 2]
     assert "甲内容" in chs[0]["content"]
+
+
+def test_llm_chat_raises_on_empty_choices(monkeypatch):
+    import pytest
+    monkeypatch.setattr(m.urllib.request, "urlopen",
+                        lambda req, timeout=0: _FakeResp({"choices": []}))
+    with pytest.raises(RuntimeError) as ei:
+        m.llm_chat([{"role": "user", "content": "hi"}], m.LLMCfg("http://x", "k", "q"))
+    assert "choices" in str(ei.value).lower()
+
+
+def test_llm_chat_wraps_http_error(monkeypatch):
+    import io
+    import urllib.error
+    import pytest
+
+    def boom(req, timeout=0):
+        raise urllib.error.HTTPError("http://x", 429, "Too Many", {}, io.BytesIO(b"rate limited"))
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", boom)
+    with pytest.raises(RuntimeError) as ei:
+        m.llm_chat([{"role": "user", "content": "hi"}], m.LLMCfg("http://x", "k", "q"))
+    msg = str(ei.value)
+    assert "429" in msg and "rate limited" in msg

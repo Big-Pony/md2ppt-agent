@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -142,8 +143,14 @@ def llm_chat(messages: list[dict], llm: LLMCfg, *, temperature: float = 0.3,
         headers={"Content-Type": "application/json",
                  "Authorization": f"Bearer {llm.api_key}"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")
+        raise RuntimeError(f"LLM HTTP {e.code}: {detail[:300]}") from e
+    if not data.get("choices"):
+        raise RuntimeError(f"LLM 返回空 choices: {json.dumps(data, ensure_ascii=False)[:300]}")
     return _strip_think(data["choices"][0]["message"]["content"])
 
 
@@ -172,7 +179,7 @@ OUTLINE_PROMPT = """# 角色
 # 核心要求
 1. 基于讲义提取本章核心知识点、定义、原理、案例、示例。
 2. 若讲义内容不足以支撑"至少 15 张幻灯片"，可结合教学大纲与课程知识体系合理补充（须与本章目标一致、不与讲义矛盾）。
-3. 每个小节课件**至少 15 张幻灯片**，可增至 20 张以上。
+3. 本章课件**至少 15 张幻灯片**，可增至 20 张以上。
 4. 每张幻灯片包含：标题、展开说明的要点列表（非仅关键词）、讲师备注（含教学建议与用时参考）。
 
 # 推荐结构（可调整顺序与数量，封面页必须在第一页）
