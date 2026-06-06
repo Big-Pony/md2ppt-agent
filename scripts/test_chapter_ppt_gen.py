@@ -59,3 +59,16 @@ def test_slice_by_headings_fallback_regex_when_heading_missing():
     assert [c["no"] for c in chs] == [1, 2]
     assert "内容甲" in chs[0]["content"]
     assert "内容乙" in chs[1]["content"]
+
+
+def test_slice_by_headings_line_anchored_ignores_same_number_inline_ref():
+    text = "第 1 章：甲\n详见第 2 章：乙 的说明\n第 2 章：乙\n乙的正文"
+    headings = [
+        {"no": 1, "title": "甲", "heading": "第 1 章：甲"},
+        {"no": 2, "title": "乙", "heading": "第 2 章：乙"},
+    ]
+    chs = m._slice_by_headings(text, headings)
+    assert len(chs) == 2
+    assert "详见第 2 章：乙 的说明" in chs[0]["content"]   # 行中的内联引用留在第1章
+    assert chs[1]["content"].startswith("第 2 章：乙")      # 第2章从真正的标题行开始
+    assert "乙的正文" in chs[1]["content"]
