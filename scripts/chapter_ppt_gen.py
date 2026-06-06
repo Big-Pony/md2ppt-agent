@@ -295,3 +295,83 @@ def download_zip(task_ids: list[str], names: list[str], *, ppt_base_url: str,
     with urllib.request.urlopen(req, timeout=timeout) as r:
         Path(out_path).write_bytes(r.read())
     return out_path
+
+
+# ============ 编排 ============
+
+def process_chapter(chapter: dict, syllabus: str, llm: LLMCfg, *,
+                    ppt_base_url: str, per_task_concurrency: int, log=print) -> dict:
+    """单章流程：生成大纲 → 提交 PPT 任务。返回 {"no","title","task_id"}。（在线程池中并行执行）"""
+    t0 = time.time()
+    md = gen_outline(chapter, syllabus, llm)
+    task_id = submit_ppt(md, ppt_base_url=ppt_base_url, concurrency=per_task_concurrency)
+    log(f"[ch{chapter['no']:02d}] 大纲+提交完成 {time.time() - t0:.0f}s task={task_id}")
+    return {"no": chapter["no"], "title": chapter["title"], "task_id": task_id}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="按章并发生成课件 PPT 原型")
+    ap.add_argument("--lecture", required=True, help="讲义 docx 路径")
+    ap.add_argument("--syllabus", required=True, help="教学大纲 docx 路径")
+    ap.add_argument("--ppt-url", default="http://172.16.10.174:8000")
+    ap.add_argument("--llm-url", default="https://dashscope.aliyuncs.com/compatible-mode/v1")
+    ap.add_argument("--llm-model", default="qwen3.6-flash")
+    ap.add_argument("--llm-key", default=os.getenv("DASHSCOPE_API_KEY", ""))
+    ap.add_argument("--max-inflight", type=int, default=0, help="同时并发章节数，0=全部")
+    ap.add_argument("--per-task-concurrency", type=int, default=40, help="单个PPT任务页级并发(1-40)")
+    ap.add_argument("--poll-interval", type=int, default=30)
+    ap.add_argument("--out", default="courseware.zip")
+    args = ap.parse_args()
+
+    if not args.llm_key:
+        raise SystemExit("缺少 LLM key：用 --llm-key 或环境变量 DASHSCOPE_API_KEY 提供")
+
+    llm = LLMCfg(base_url=args.llm_url, api_key=args.llm_key, model=args.llm_model)
+    t_start = time.time()
+
+    lecture = extract_docx_text(args.lecture)
+    syllabus = extract_docx_text(args.syllabus)
+    print(f"[1/4] 讲义 {len(lecture)} 字，大纲 {len(syllabus)} 字")
+
+    chapters = split_chapters(lecture, llm)
+    print(f"[2/4] 拆出 {len(chapters)} 章：" +
+          "，".join(f"{c['no']}.{c['title']}" for c in chapters))
+
+    workers = args.max_inflight if args.max_inflight > 0 else max(1, len(chapters))
+    results: list[dict] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = {ex.submit(process_chapter, ch, syllabus, llm,
+                          ppt_base_url=args.ppt_url,
+                          per_task_concurrency=args.per_task_concurrency): ch
+                for ch in chapters}
+        for fut in concurrent.futures.as_completed(futs):
+            ch = futs[fut]
+            try:
+                results.append(fut.result())
+            except Exception as e:  # noqa: BLE001
+                print(f"[ch{ch['no']:02d}] 失败: {e}")
+
+    results.sort(key=lambda r: r["no"])
+    task_ids = [r["task_id"] for r in results]
+    if not task_ids:
+        raise SystemExit("没有成功提交的章节任务，终止")
+    print(f"[3/4] 已提交 {len(task_ids)} 个任务，开始批量轮询…")
+
+    items = batch_poll(task_ids, ppt_base_url=args.ppt_url, interval=args.poll_interval)
+    done = [(r, it) for r, it in zip(results, items) if it.get("status") == "done"]
+    failed = [(r, it) for r, it in zip(results, items) if it.get("status") != "done"]
+    for r, it in failed:
+        print(f"[警告] 第{r['no']}章 {r['title']} 状态={it.get('status')} err={it.get('error')}")
+    print(f"[3/4] 完成 {len(done)}/{len(task_ids)}")
+
+    if done:
+        ids = [r["task_id"] for r, _ in done]
+        names = [f"{r['no']:02d}_{r['title']}" for r, _ in done]
+        download_zip(ids, names, ppt_base_url=args.ppt_url, out_path=args.out)
+        print(f"[4/4] 已保存 {args.out}（含 {len(ids)} 份 pptx），总耗时 {time.time() - t_start:.0f}s")
+    else:
+        print("[4/4] 无成功任务，未生成 zip")
+
+
+if __name__ == "__main__":
+    main()

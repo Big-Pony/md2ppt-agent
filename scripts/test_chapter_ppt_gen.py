@@ -191,3 +191,13 @@ def test_batch_poll_timeout(monkeypatch):
     monkeypatch.setattr(m.time, "sleep", lambda *_: None)
     with pytest.raises(TimeoutError):
         m.batch_poll(["a"], ppt_base_url="http://ppt:8000", interval=1, max_wait=2, log=lambda *_: None)
+
+
+def test_process_chapter_generates_and_submits(monkeypatch):
+    monkeypatch.setattr(m, "gen_outline", lambda ch, syl, llm: "# 大纲")
+    monkeypatch.setattr(m, "submit_ppt", lambda md, **kw: "TASK-9")
+    res = m.process_chapter(
+        {"no": 3, "title": "丙", "content": "x"}, "大纲", m.LLMCfg("u", "k", "qwen3.6-flash"),
+        ppt_base_url="http://ppt:8000", per_task_concurrency=5, log=lambda *_: None,
+    )
+    assert res == {"no": 3, "title": "丙", "task_id": "TASK-9"}
