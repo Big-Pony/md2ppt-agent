@@ -148,91 +148,17 @@ async def generate(
     if aspect_ratio not in prompt:
         full_prompt += f"\nAspect Ratio: {aspect_ratio}"
 
-    # 4. 根据 mode 选择执行路径
-    if mode == "parallel":
-        info("运行模式: parallel（两阶段并行）")
-        orchestrator = Orchestrator(
-            llm=llm,
-            workspace=workspace,
-            language=language,
-            adapter=adapter,
-            aspect_ratio=aspect_ratio,
-            max_concurrent=concurrency,
-            max_retries=max_retries,
-            fix_history=fix_history,
-            llm_text=llm_text,
-            llm_vision=llm_vision,
-            adapter_text=adapter_text,
-            adapter_vision=adapter_vision,
-            llm_diagnose=llm_diagnose,
-            adapter_diagnose=adapter_diagnose,
-            llm_fix=llm_fix,
-            adapter_fix=adapter_fix,
-        )
-        slides_dir_str = await orchestrator.run(str(md_dest), full_prompt)
-        info(f"设计完成: {slides_dir_str}")
-        cost = orchestrator.cost
-
-        # 将 HTML slides 合并为 PPTX
-        slides_dir = Path(slides_dir_str)
-        if slides_dir.exists() and list(slides_dir.glob("slide_*.html")):
-            output_pptx = workspace / "output.pptx"
-            info(f"正在转换为 PPTX: {output_pptx}")
-            await convert_html_to_pptx(
-                slides_dir, output_pptx, aspect_ratio=aspect_ratio, soft_parsing=True
-            )
-            info(f"PPTX 输出: {output_pptx}")
-        else:
-            info("未找到 slides 目录或 HTML 文件，跳过 PPTX 转换")
-
-        info(f"Token 消耗: {cost}")
-        info(f"输出目录: {workspace}")
-
-    else:
-        info("运行模式: react（ReAct 循环）")
-        # 创建 Agent
-        agent = Agent(
-            llm=llm,
-            workspace=workspace,
-            language=language,
-            context_window=context_window,
-            adapter=adapter,
-            context_folding=context_folding,
-            max_context_folds=max_context_folds,
-        )
-
-        # 注册本地工具
-        agent.register_tool(read_file)
-        agent.register_tool(write_file)
-        agent.register_tool(list_directory)
-        agent.register_tool(thinking)
-        agent.register_tool(inspect_slide)
-        agent.register_tool(finalize)
-
-        # 运行设计循环
-        info("开始幻灯片设计...")
-        result = await agent.design_loop(
-            markdown_file=str(md_dest),
-            prompt=full_prompt,
-        )
-        info(f"设计完成: {result}")
-
-        # 将 HTML slides 合并为 PPTX
-        slides_dir = workspace / "slides"
-        if slides_dir.exists() and list(slides_dir.glob("slide_*.html")):
-            output_pptx = workspace / "output.pptx"
-            info(f"正在转换为 PPTX: {output_pptx}")
-            await convert_html_to_pptx(
-                slides_dir, output_pptx, aspect_ratio=aspect_ratio, soft_parsing=True
-            )
-            info(f"PPTX 输出: {output_pptx}")
-        else:
-            info("未找到 slides 目录或 HTML 文件，跳过 PPTX 转换")
-
-        # 保存历史和统计
-        agent.save_history()
-        info(f"Token 消耗: {agent.cost}")
-        info(f"输出目录: {workspace}")
+    # 4. A4 引擎：SVG 模板 edit-in-place → 原生可编辑 pptx（统一 16:9，忽略 aspect_ratio/mode）
+    from engine_a4.render import generate_a4
+    output_pptx = workspace / "output.pptx"
+    info("运行引擎: A4 (SVG edit-in-place)")
+    report = await generate_a4(
+        str(md_dest), str(output_pptx), llm,
+        concurrency=concurrency,
+    )
+    info(f"PPTX 输出: {output_pptx}  页数={report['pages']} 兜底={report['fallback']}")
+    info(f"模板分布: {report['keys']}")
+    info(f"输出目录: {workspace}")
 
 
 def main():
