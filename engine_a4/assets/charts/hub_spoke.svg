@@ -4,6 +4,11 @@
     Usage: Central theme and peripheral elements
     Scenarios: Core capabilities, platform ecosystem, product suites
     Supports: 1 Hub + 6 Spokes
+
+    布局安全区约定（edit-in-place 时勿越界）：
+    - 顶部卡片顶边 y=110（其上为标题区，勿上移）；底部卡片底边 y=650（其下为页脚，勿下移）
+    - 卡片标题 ≤9 个中文字符(15px)，副标题 ≤13 个中文字符(12px)
+    - 卡片固定 240×80，图标/色条/文字相对位置保持不变
     -->
     <defs>
         <!-- Hub Gradients -->
@@ -50,8 +55,8 @@
     <!-- Data Pipelines (Connections) -->
     <g stroke-linecap="round">
         <!-- 1. Top (Blue) -->
-        <line x1="640" y1="380" x2="640" y2="120" stroke="#E2E8F0" stroke-width="2"/>
-        <line x1="640" y1="380" x2="640" y2="120" stroke="#3B82F6" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
+        <line x1="640" y1="380" x2="640" y2="150" stroke="#E2E8F0" stroke-width="2"/>
+        <line x1="640" y1="380" x2="640" y2="150" stroke="#3B82F6" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
         <!-- 2. Top Right (Sky) -->
         <line x1="640" y1="380" x2="870" y2="230" stroke="#E2E8F0" stroke-width="2"/>
         <line x1="640" y1="380" x2="870" y2="230" stroke="#0EA5E9" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
@@ -59,8 +64,8 @@
         <line x1="640" y1="380" x2="870" y2="530" stroke="#E2E8F0" stroke-width="2"/>
         <line x1="640" y1="380" x2="870" y2="530" stroke="#6366F1" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
         <!-- 4. Bottom (Blue) -->
-        <line x1="640" y1="380" x2="640" y2="640" stroke="#E2E8F0" stroke-width="2"/>
-        <line x1="640" y1="380" x2="640" y2="640" stroke="#3B82F6" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
+        <line x1="640" y1="380" x2="640" y2="610" stroke="#E2E8F0" stroke-width="2"/>
+        <line x1="640" y1="380" x2="640" y2="610" stroke="#3B82F6" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
         <!-- 5. Bottom Left (Sky) -->
         <line x1="640" y1="380" x2="410" y2="530" stroke="#E2E8F0" stroke-width="2"/>
         <line x1="640" y1="380" x2="410" y2="530" stroke="#0EA5E9" stroke-width="2" stroke-dasharray="6 8" opacity="0.8"/>
@@ -82,20 +87,20 @@
     <circle cx="640" cy="428" r="2.5" fill="#FFFFFF" opacity="0.9"/>
     <circle cx="664" cy="428" r="2" fill="#FFFFFF" opacity="0.8"/>
     <!-- ===== Spoke 1: Data Architecture (Top) - Blue ===== -->
-    <!-- Center: 640, 120 -->
+    <!-- Center: 640, 150（顶边 y=110，勿上移遮挡副标题） -->
     <g filter="url(#cardShadow)">
-        <rect x="520" y="80" width="240" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+        <rect x="520" y="110" width="240" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
     </g>
-    <rect x="520" y="104" width="4" height="32" rx="2" fill="#3B82F6"/>
-    <rect x="540" y="100" width="40" height="40" rx="10" fill="#EFF6FF"/>
+    <rect x="520" y="134" width="4" height="32" rx="2" fill="#3B82F6"/>
+    <rect x="540" y="130" width="40" height="40" rx="10" fill="#EFF6FF"/>
     <g stroke="#3B82F6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <ellipse cx="560" cy="112" rx="8" ry="3"/>
-        <path d="M 552 112 V 124 C 552 125.66 555.58 127 560 127 C 564.42 127 568 125.66 568 124 V 112"/>
-        <path d="M 552 118 C 552 119.66 555.58 121 560 121 C 564.42 121 568 119.66 568 118"/>
+        <ellipse cx="560" cy="142" rx="8" ry="3"/>
+        <path d="M 552 142 V 154 C 552 155.66 555.58 157 560 157 C 564.42 157 568 155.66 568 154 V 142"/>
+        <path d="M 552 148 C 552 149.66 555.58 151 560 151 C 564.42 151 568 149.66 568 148"/>
     </g>
-    <text x="596" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    <text x="596" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="15" font-weight="700" fill="#0F172A">Data Architecture</text>
-    <text x="596" y="140" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    <text x="596" y="170" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="12" font-weight="500" fill="#64748B">Data Lake &amp; Analytics</text>
     <!-- ===== Spoke 2: AI Engine (Top Right) - Sky ===== -->
     <!-- Center: 870, 230 -->
@@ -132,23 +137,23 @@
     <text x="826" y="550" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="12" font-weight="500" fill="#64748B">Workflow &amp; Rule Engines</text>
     <!-- ===== Spoke 4: Integration Services (Bottom) - Blue ===== -->
-    <!-- Center: 640, 640 -->
+    <!-- Center: 640, 610（底边 y=650，勿下移遮挡页脚） -->
     <g filter="url(#cardShadow)">
-        <rect x="520" y="600" width="240" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+        <rect x="520" y="570" width="240" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
     </g>
-    <rect x="520" y="624" width="4" height="32" rx="2" fill="#3B82F6"/>
-    <rect x="540" y="620" width="40" height="40" rx="10" fill="#EFF6FF"/>
+    <rect x="520" y="594" width="4" height="32" rx="2" fill="#3B82F6"/>
+    <rect x="540" y="590" width="40" height="40" rx="10" fill="#EFF6FF"/>
     <g stroke="#3B82F6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="552" cy="632" r="2.5"/>
-        <circle cx="568" cy="632" r="2.5"/>
-        <circle cx="560" cy="646" r="2.5"/>
-        <line x1="554.5" y1="632" x2="565.5" y2="632"/>
-        <line x1="553.5" y1="634" x2="558.5" y2="644"/>
-        <line x1="566.5" y1="634" x2="561.5" y2="644"/>
+        <circle cx="552" cy="602" r="2.5"/>
+        <circle cx="568" cy="602" r="2.5"/>
+        <circle cx="560" cy="616" r="2.5"/>
+        <line x1="554.5" y1="602" x2="565.5" y2="602"/>
+        <line x1="553.5" y1="604" x2="558.5" y2="614"/>
+        <line x1="566.5" y1="604" x2="561.5" y2="614"/>
     </g>
-    <text x="596" y="638" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    <text x="596" y="608" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="15" font-weight="700" fill="#0F172A">Integration Services</text>
-    <text x="596" y="660" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    <text x="596" y="630" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="12" font-weight="500" fill="#64748B">API Gateway &amp; Event Bus</text>
     <!-- ===== Spoke 5: Security & Compliance (Bottom Left) - Sky ===== -->
     <!-- Center: 410, 530 -->

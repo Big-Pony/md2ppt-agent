@@ -4,6 +4,11 @@
     Usage: Central theme diverging into multiple branches
     Scenarios: Strategy breakdown, knowledge architecture, brainstorming
     Supports: 1 Center + 4 Branches + 3 Sub-items per branch
+
+    布局安全区约定（edit-in-place 时勿越界）：
+    - 分支胶囊 160×50：文字 ≤9 个中文字符(15px)，不得加宽或移动胶囊
+    - 子项卡片 165×34：文字 ≤11 个中文字符(13px)
+    - 中心圆 r=75：每行 ≤6 个中文字符(22px)，最多两行
     -->
     <defs>
         <linearGradient id="centerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -50,30 +55,30 @@
     <circle cx="640" cy="360" r="160" fill="none" stroke="#6366F1" stroke-width="1.5" stroke-opacity="0.06"/>
     <!-- ===== Main Curves: Center to Branches ===== -->
     <!-- Top Right -->
-    <path d="M 703,330 C 795,280 880,225 930,195" stroke="#10B981" stroke-width="3" fill="none" stroke-opacity="0.35"/>
+    <path d="M 703,330 C 795,280 865,225 905,195" stroke="#10B981" stroke-width="3" fill="none" stroke-opacity="0.35"/>
     <!-- Bottom Right -->
-    <path d="M 703,390 C 795,440 880,495 930,525" stroke="#F59E0B" stroke-width="3" fill="none" stroke-opacity="0.35"/>
+    <path d="M 703,390 C 795,440 865,495 905,525" stroke="#F59E0B" stroke-width="3" fill="none" stroke-opacity="0.35"/>
     <!-- Top Left -->
-    <path d="M 577,330 C 485,280 400,225 350,195" stroke="#3B82F6" stroke-width="3" fill="none" stroke-opacity="0.35"/>
+    <path d="M 577,330 C 485,280 415,225 375,195" stroke="#3B82F6" stroke-width="3" fill="none" stroke-opacity="0.35"/>
     <!-- Bottom Left -->
-    <path d="M 577,390 C 485,440 400,495 350,525" stroke="#F43F5E" stroke-width="3" fill="none" stroke-opacity="0.35"/>
+    <path d="M 577,390 C 485,440 415,495 375,525" stroke="#F43F5E" stroke-width="3" fill="none" stroke-opacity="0.35"/>
     <!-- ===== Thin Lines: Branches to Sub-items ===== -->
     <!-- Top Right (Product) -->
-    <line x1="1050" y1="195" x2="1075" y2="156" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="1050" y1="195" x2="1075" y2="200" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="1050" y1="195" x2="1075" y2="244" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="195" x2="1075" y2="156" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="195" x2="1075" y2="200" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="195" x2="1075" y2="244" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.3"/>
     <!-- Bottom Right (Market) -->
-    <line x1="1050" y1="525" x2="1075" y2="476" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="1050" y1="525" x2="1075" y2="520" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="1050" y1="525" x2="1075" y2="564" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="525" x2="1075" y2="476" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="525" x2="1075" y2="520" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="1065" y1="525" x2="1075" y2="564" stroke="#F59E0B" stroke-width="1.5" stroke-opacity="0.3"/>
     <!-- Top Left (Technology) -->
-    <line x1="230" y1="195" x2="205" y2="156" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="230" y1="195" x2="205" y2="200" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="230" y1="195" x2="205" y2="244" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="195" x2="205" y2="156" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="195" x2="205" y2="200" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="195" x2="205" y2="244" stroke="#3B82F6" stroke-width="1.5" stroke-opacity="0.3"/>
     <!-- Bottom Left (Operations) -->
-    <line x1="230" y1="525" x2="205" y2="476" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="230" y1="525" x2="205" y2="520" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
-    <line x1="230" y1="525" x2="205" y2="564" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="525" x2="205" y2="476" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="525" x2="205" y2="520" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
+    <line x1="215" y1="525" x2="205" y2="564" stroke="#F43F5E" stroke-width="1.5" stroke-opacity="0.3"/>
     <!-- ===== Sub-item Cards ===== -->
     <!-- Top Right (Product) Cards -->
     <g filter="url(#cardShadow)">
@@ -142,23 +147,23 @@
     <!-- ===== Branch Nodes ===== -->
     <!-- Top Right (Product) -->
     <g filter="url(#branchShadow)">
-        <rect x="930" y="170" width="120" height="50" rx="25" fill="#10B981"/>
-        <text x="990" y="201" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Product</text>
+        <rect x="905" y="170" width="160" height="50" rx="25" fill="#10B981"/>
+        <text x="985" y="201" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Product</text>
     </g>
     <!-- Bottom Right (Market) -->
     <g filter="url(#branchShadow)">
-        <rect x="930" y="500" width="120" height="50" rx="25" fill="#F59E0B"/>
-        <text x="990" y="531" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Market</text>
+        <rect x="905" y="500" width="160" height="50" rx="25" fill="#F59E0B"/>
+        <text x="985" y="531" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Market</text>
     </g>
     <!-- Top Left (Technology) -->
     <g filter="url(#branchShadow)">
-        <rect x="230" y="170" width="120" height="50" rx="25" fill="#3B82F6"/>
-        <text x="290" y="201" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Technology</text>
+        <rect x="215" y="170" width="160" height="50" rx="25" fill="#3B82F6"/>
+        <text x="295" y="201" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Technology</text>
     </g>
     <!-- Bottom Left (Operations) -->
     <g filter="url(#branchShadow)">
-        <rect x="230" y="500" width="120" height="50" rx="25" fill="#F43F5E"/>
-        <text x="290" y="531" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Operations</text>
+        <rect x="215" y="500" width="160" height="50" rx="25" fill="#F43F5E"/>
+        <text x="295" y="531" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Operations</text>
     </g>
     <!-- ===== Center Node ===== -->
     <g filter="url(#centerShadow)">

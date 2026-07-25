@@ -4,7 +4,7 @@
   "icon_grid":            {"type": "list",      "min": 3, "max": 6, "char_budget": 24},
   "kpi_cards":            {"type": "list",      "min": 2, "max": 4, "char_budget": 16},
   "comparison_table":     {"type": "compare",   "min": 2, "max": 5, "char_budget": 24},
-  "comparison_columns":   {"type": "compare",   "min": 2, "max": 3, "char_budget": 40},
+  "comparison_columns":   {"type": "compare",   "min": 2, "max": 3, "char_budget": 30},
   "matrix_2x2":           {"type": "compare",   "min": 4, "max": 4, "char_budget": 24},
   "quadrant_text_bullets":{"type": "compare",   "min": 4, "max": 4, "char_budget": 28},
   "venn_diagram":         {"type": "compare",   "min": 2, "max": 3, "char_budget": 20},
